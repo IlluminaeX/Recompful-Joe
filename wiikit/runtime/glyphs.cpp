@@ -11,8 +11,8 @@
 #include <vector>
 
 namespace {
-enum Family { ORIGINAL = 0, XBOX = 1, PLAYSTATION = 2, SWITCH = 3 };
-const char* family_dir[] = {"", "xbox", "playstation", "switch"};
+enum Family { ORIGINAL = 0, XBOX = 1, PLAYSTATION = 2, SWITCH = 3, KEYBOARD = 4 };   // KEYBOARD: only the Z lines change (Esc / F keys)
+const char* family_dir[] = {"", "xbox", "playstation", "switch", "keyboard"};
 
 // the game's pictures, by the hash of their data and palette (offline, from the disc's files)
 struct Known { uint64_t key; const char* id; };
@@ -32,6 +32,10 @@ const ZLine zlines[] = {
     {0xFCC9C1CBDB4667CFull, 320, 414, 22, 44, 417, 421, 5, 0, -1, 0, 0},
 };
 const ZLine* zline_of(uint64_t k) { for (auto& z : zlines) if (z.key == k) return &z; return nullptr; }
+// the Z lines that are the cutscene skip prompt ("When you've had enough, press ..."): Start skips them. The other one is the Devil Trigger tutorial.
+bool is_skip(uint64_t k) { return k != 0x934A539CA47A51DEull; }
+std::atomic<int64_t> skip_seen{INT64_MIN};   // when one of them was last drawn (ms)
+int64_t now_ms() { return (int64_t)SDL_GetTicksNS() / 1000000; }
 
 std::string mode_ = "auto";
 bool by_label = true;
@@ -56,7 +60,7 @@ void recompute() {
     else {
         int d = last_used.load();
         if (d == -2) d = connected.load();      // nothing pressed yet: the pad that is plugged in
-        f = d < 0 ? ORIGINAL : family_of_type(d);   // the keyboard keeps the game's own pictures
+        f = d < 0 ? KEYBOARD : family_of_type(d);   // the keyboard keeps the game's own pictures, but for the Z lines
     }
     if (f != family_now.exchange(f)) ++epoch;
 }
@@ -131,11 +135,12 @@ void draw(const Img& g, int w, int h, uint8_t* out) {
 void apply_z(const ZLine& z, int fam, int w, int h, uint8_t* rgba) {
     if (w != 432 || h != 70) return;
     std::lock_guard<std::mutex> lk(mx);
+    const char* gid = is_skip(z.key) ? "start" : "z";   // Start skips the cutscene; Z (a trigger) is the Devil Trigger
     std::string tag = std::string(family_dir[fam]) + "/z" + std::to_string(z.key);
     auto c = composed.find(tag);
     if (c == composed.end()) {
         std::vector<uint8_t> px(rgba, rgba + (size_t)w * h * 4);
-        const Img* g = load(find_file(fam, "z"));
+        const Img* g = load(find_file(fam, gid));
         if (!g) { composed[tag] = {}; return; }
         uint8_t bg[4]; std::memcpy(bg, rgba + (2 * (size_t)w + 2) * 4, 4);
         auto fill = [&](int x0, int x1, int y0, int y1) {
@@ -183,7 +188,7 @@ void apply_z(const ZLine& z, int fam, int w, int h, uint8_t* rgba) {
                 int X = dx + (x - z.tx0);
                 if (X < w) std::memcpy(&px[((size_t)y * w + X) * 4], &src[((size_t)y * w + x) * 4], 4);
             }
-        rt_log("glyphs: %s/z drawn into %016llX", family_dir[fam], (unsigned long long)z.key);
+        rt_log("glyphs: %s/%s drawn into %016llX", family_dir[fam], gid, (unsigned long long)z.key);
         c = composed.emplace(tag, std::move(px)).first;
     }
     if (c->second.size() == (size_t)w * h * 4) std::memcpy(rgba, c->second.data(), c->second.size());
@@ -209,7 +214,7 @@ void glyphs_apply(uint64_t key, int w, int h, uint8_t* rgba) {
     const char* id = nullptr;
     for (auto& k : known) if (k.key == key) id = k.id;
     if (const ZLine* z = zline_of(key)) { apply_z(*z, fam, w, h, rgba); return; }
-    if (!id) return;
+    if (!id || fam == KEYBOARD) return;
     std::lock_guard<std::mutex> lk(mx);
     std::string tag = std::string(family_dir[fam]) + "/" + id + (by_label ? "L" : "P") + std::to_string(w) + "x" + std::to_string(h);
     auto c = composed.find(tag);
@@ -224,3 +229,9 @@ void glyphs_apply(uint64_t key, int w, int h, uint8_t* rgba) {
     if (c->second.size() == (size_t)w * h * 4) std::memcpy(rgba, c->second.data(), c->second.size());
 }
 void glyphs_refresh() { ++epoch; }
+void glyphs_seen(uint64_t key) {
+    if (!zline_of(key) || !is_skip(key)) return;
+    if (!glyphs_skip_prompt()) rt_log("glyphs: skip prompt shown (Start skips)");   // once per prompt
+    skip_seen = now_ms();
+}
+bool glyphs_skip_prompt() { return now_ms() - skip_seen.load() < 400; }

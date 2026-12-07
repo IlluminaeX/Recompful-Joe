@@ -252,6 +252,7 @@ void bind_map(int m) {
         e.hash = hh;
         e.gen = tex_gen;
     }
+    if (levels == 1 && e.hash) glyphs_seen(e.hash ^ th);
     if (levels == 1 && e.hash && glyphs_known(e.hash ^ th) && e.glyph_epoch != glyphs_epoch()) {   // the button pictures follow the controller
         e.glyph_epoch = glyphs_epoch();
         upload = true;

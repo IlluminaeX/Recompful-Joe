@@ -56,13 +56,14 @@ int main(int argc, char** argv) {
                              "                            [--no-video] [--no-audio] [--scale N] [--frames-ahead N] "
                              "[--dump DIR] [--dump-every N] [--quit-after SECONDS]\n"
                              "                            [--aspect 16:9|4:3] [--language en|fr|es|de|it|nl|ja] "
-                             "[--fullscreen] [--window WxH] [--keys FILE]\n"
+                             "[--fullscreen|--windowed] [--window WxH] [--keys FILE]\n"
                              "                            [--input auto|pad|keyboard] [--button-icons auto|xbox|playstation|switch|original]\n");
         return 2;
     }
     // recompful.ini (next to the extracted game, or --ini FILE) holds the launcher's settings as
     // key = value lines; they become options in front of the command line's own.
     std::vector<std::string> ini_args;
+    bool windowed = false;   // fullscreen is the default; only "fullscreen = 0" (or --windowed) opens a window
     {
         std::string ini_path = std::string(argv[1]) + "/../recompful.ini";
         for (int i = 2; i + 1 < argc; ++i)
@@ -87,11 +88,12 @@ int main(int argc, char** argv) {
             else if (k == "vsync" && v == "1") ini_args.push_back("--vsync");
             else if (k == "fps_cap" && v != "0" && lower(v) != "off") ini_args.insert(ini_args.end(), {"--fps-cap", v});
             else if (k == "aniso" && v != "1" && v != "0") ini_args.insert(ini_args.end(), {"--aniso", v});
-            else if (k == "fullscreen" && v == "1") ini_args.push_back("--fullscreen");
+            else if (k == "fullscreen" && v == "0") windowed = true;
             else if (k == "audio" && v == "0") ini_args.push_back("--no-audio");
             else if (k == "card" && v == "0") ini_args.push_back("--no-card");
         }
     }
+    if (!windowed) ini_args.push_back("--fullscreen");
     std::vector<char*> av{argv[0], argv[1]};
     for (auto& a : ini_args) av.push_back(a.data());
     for (int i = 2; i < argc; ++i) av.push_back(argv[i]);
@@ -138,6 +140,7 @@ int main(int argc, char** argv) {
             if (so.language < 0) { std::fprintf(stderr, "wiiboot: --language is one of en fr es de it nl ja\n"); return 2; }
             ++i;
         } else if (!std::strcmp(argv[i], "--fullscreen")) vo.fullscreen = true;
+        else if (!std::strcmp(argv[i], "--windowed")) vo.fullscreen = false;
         else if (!std::strcmp(argv[i], "--keys") && i + 1 < argc) vo.keys = argv[++i];
         else if (!std::strcmp(argv[i], "--shader-list") && i + 1 < argc) vo.shader_lists.push_back(argv[++i]);
         else if (!std::strcmp(argv[i], "--input") && i + 1 < argc) {

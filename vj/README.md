@@ -24,7 +24,20 @@ You can also start `Recompful Joe.exe` directly; if the game is not built yet it
 Default is *by label*: Cross / A = jump (the game's A), Circle / B = the game's B.
 Keyboard keys are in `keys.txt` inside the data folder (see below). Gamepads are hot-pluggable, up to 4 players, with rumble.
 Switch to *by position* in the launcher if you prefer the GameCube layout.
-X / Square punches, Y / Triangle kicks, Back / Select is Z (skip cutscenes, Devil Trigger); the analog triggers do nothing. The game's on-screen A, B, L, R and stick prompts show the buttons of the pad you last used (Xbox, PlayStation or Switch); the keyboard keeps the game's own pictures. Change this under *Button icons* in the launcher, or drop your own PNGs into `data/textures/buttons/<xbox|playstation|switch>/` (`a b l r z stick_l stick_r`).
+X / Square punches, Y / Triangle kicks, L / R are VFX slow and Mach speed, the analog triggers are Z (Devil Trigger), Start pauses and, while the game asks "When you've had enough...", skips the cutscene (Back / Select does nothing). The game's on-screen A, B, L, R, Start and stick prompts show the buttons of the pad you last used (Xbox, PlayStation or Switch); the keyboard shows its own keys where the game names Start or Z. Change this under *Button icons* in the launcher, or drop your own PNGs into `data/textures/buttons/<xbox|playstation|switch|keyboard>/` (`a b l r z start stick_l stick_r`).
+
+| Action | Keyboard / mouse | Gamepad |
+|---|---|---|
+| Move | WASD or arrows | left stick / d-pad |
+| Jump | Space | A / Cross |
+| Punch | J, left click | X / Square |
+| Kick | K, right click | Y / Triangle |
+| Zoom (camera) | Backspace, C | B / Circle, right stick |
+| Devil Trigger (Z) | F | LT / RT |
+| VFX slow / Mach speed | Q / E | L / R |
+| Pause, skip cutscene (Start) | Esc or Enter | Start |
+| Settings menu / fps | F1 / F2 | Guide button |
+| Fullscreen | F11 or Alt+Enter | |
 
 ## Where files go
 Everything generated lives in the `data` folder next to the exe (never shared, never inside the download):

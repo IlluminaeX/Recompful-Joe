@@ -18,7 +18,7 @@
 
 int wiiboot_main(int argc, char** argv);
 
-#define RECOMPFUL_VERSION "1.0"
+#define RECOMPFUL_VERSION "1.1"
 
 namespace {
 
@@ -247,6 +247,16 @@ int main(int, char**) {
         make_dirs(data + L"\\texdump");
         _wputenv_s(L"WIIKIT_TEXDUMP", (data + L"\\texdump").c_str());
         _wputenv_s(L"WIIKIT_TEXDUMP_MIN", L"256");
+    }
+    {   // a keys.txt from before the current default map (no version line) is kept as keys.old.txt and replaced
+        std::wstring kp = data + L"\\keys.txt";
+        if (FILE* kf = _wfopen(kp.c_str(), L"rb")) {
+            char head[256] = {};
+            size_t n = fread(head, 1, sizeof head - 1, kf);
+            fclose(kf);
+            if (!strstr(std::string(head, n).c_str(), "keys-version: 2"))
+                MoveFileExW(kp.c_str(), (data + L"\\keys.old.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
+        }
     }
     CopyFileW((inst + L"\\keys.txt").c_str(), (data + L"\\keys.txt").c_str(), TRUE);   // default key map; never overwrites
     SetCurrentDirectoryW(data.c_str());

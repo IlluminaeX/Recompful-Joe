@@ -92,7 +92,7 @@ namespace RecompfulJoe
         void LoadSettings()
         {
             cfg["scale"] = "auto"; cfg["aspect"] = "16:9"; cfg["input"] = "auto"; cfg["face"] = "label"; cfg["button_icons"] = "auto";
-            cfg["fullscreen"] = "0";
+            cfg["fullscreen"] = "1";
             try
             {
                 if (File.Exists(IniPath))
@@ -608,11 +608,6 @@ namespace RecompfulJoe
                 DrawTitle(g, "RECOMPFUL", 355f, 92f, new PointF(0, 0), Color.FromArgb(255, 226, 0), Color.FromArgb(255, 140, 0));
                 DrawTitle(g, "JOE", 0f, 128f, new PointF(70, 62), Color.White, Color.FromArgb(255, 70, 80));
                 g.Restore(s0);
-                PointF[] b = { new PointF(58, 250), new PointF(420, 242), new PointF(412, 278), new PointF(50, 286) };
-                using (Brush br = new SolidBrush(Red)) g.FillPolygon(br, b);
-                using (Pen p = new Pen(Color.Black, 3)) g.DrawPolygon(p, b);
-                using (StringFormat sf = Center())
-                    g.DrawString("PC RECOMP  •  GAMECUBE", F("Impact", 21, FontStyle.Regular), Brushes.White, new RectangleF(50, 244, 370, 40), sf);
             }
         }
 

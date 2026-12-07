@@ -6,7 +6,7 @@
 
 struct OvLine {
     std::string text;      // "label\tvalue": the value is drawn at the right edge
-    int style = 0;         // 0 normal, 1 title, 2 selected, 3 dim
+    int style = 0;         // 0 normal, 1 heading, 2 chosen, 3 hint, 4 the fps box (plain, rounded, grey)
 };
 // Draws the lines into a width x (rows * row_h + margins) panel; px is the font's height in pixels.
 // Fills rgba (top row first) and returns the panel's height; 0 when text can't be drawn here.

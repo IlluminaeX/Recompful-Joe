@@ -1,17 +1,17 @@
-// ---- the port's overlay: F1 settings menu, F3 information (included by video.cpp) -------------------
+// ---- the port's overlay: F1 settings menu, F2 frame rate (included by video.cpp) -------------------
 // Drawn over the finished picture in present(): text is rendered into a panel (overlay_text.cpp) that
 // is uploaded as a texture when it changes. While the menu is open the game gets no input.
 const char* const kOvPadHelp = "Press the button to use";
 struct OvAct { const char* id; const char* name; uint32_t bits; const char* kb[2]; };
 const OvAct ov_acts[] = {
-    {"jump", "Jump (A)", CL_A, {"A", nullptr}},
-    {"zoom", "Zoom (B)", CL_B, {"B", nullptr}},
+    {"jump", "Jump", CL_A, {"A", nullptr}},
+    {"zoom", "Zoom", CL_B, {"B", nullptr}},
     {"punch", "Punch", CL_Y, {"Y", nullptr}},
     {"kick", "Kick", CL_X, {"X", nullptr}},
-    {"z", "Skip cutscene / Devil Trigger (Z)", CL_MINUS | CL_ZL, {"ZL", "Minus"}},
-    {"start", "Pause (Start)", CL_PLUS, {"Plus", nullptr}},
-    {"l", "VFX slow (L)", CL_L, {"L", nullptr}},
-    {"r", "Mach speed (R)", CL_R, {"R", nullptr}},
+    {"z", "Devil Trigger", CL_MINUS | CL_ZL, {"ZL", "Minus"}},
+    {"start", "Pause / skip cutscene", CL_PLUS, {"Plus", nullptr}},
+    {"l", "VFX slow", CL_L, {"L", nullptr}},
+    {"r", "Mach speed", CL_R, {"R", nullptr}},
 };
 constexpr int kOvActs = (int)(sizeof ov_acts / sizeof ov_acts[0]);
 
@@ -210,7 +210,7 @@ void ov_bind_pad(int act, int button) {
 // returns true when the event was the overlay's
 bool ov_event(const SDL_Event& e) {
     if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
-        if (e.key.scancode == SDL_SCANCODE_F3) { ov_info = !ov_info; return true; }
+        if (e.key.scancode == SDL_SCANCODE_F2) { ov_info = !ov_info; return true; }
         if (e.key.scancode == SDL_SCANCODE_F1) { ov_open = !ov_open; ov_page = OV_MAIN; ov_sel = 0; ov_capture = -1; ov_dirty = true; return true; }
     }
     if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) {
@@ -327,7 +327,7 @@ void ov_draw(int ww, int wh) {
             lines.push_back({ov_page == OV_MAIN ? "SETTINGS" : ov_page == OV_PAD ? "GAMEPAD BUTTONS" : "KEYBOARD KEYS", 1});
             for (size_t i = 0; i < ov_items.size(); ++i)
                 lines.push_back({ov_items[i].label + (ov_items[i].value.empty() ? "" : "\t" + ov_items[i].value), (int)i == ov_sel ? 2 : 0});
-            std::string hint = ov_capture >= 0 ? "Esc: cancel" : "Up/Down choose   Left/Right/Enter change   Esc back";
+            std::string hint = ov_capture >= 0 ? "Esc: cancel" : "Up/Down choose    Left/Right/Enter change    Esc back";
             lines.push_back({hint, 3});
             ov_panel_h = ov_render(lines, w, row, px, ov_px);
             ov_panel_w = w;
@@ -337,26 +337,18 @@ void ov_draw(int ww, int wh) {
         }
         if (ov_panel_h && ov_tex) ov_quad(ov_tex, (ww - ov_panel_w) / 2, std::max(10, (wh - ov_panel_h) / 2), ov_panel_w, ov_panel_h, ww, wh);
     }
-    if (ov_info) {
-        char b[160];
+    if (ov_info) {   // F2: the frame rate, nothing else
+        char b[32];
         std::vector<OvLine> lines;
-        std::snprintf(b, sizeof b, "%.1f fps\t%.2f ms", ov_fps, ov_fps > 0 ? 1000.0 / ov_fps : 0.0);
-        lines.push_back({b, 0});
-        std::snprintf(b, sizeof b, "Internal\t%d x %d (x%d)", EFB_W * S, EFB_H * S, S);
-        lines.push_back({b, 0});
-        std::snprintf(b, sizeof b, "Window\t%d x %d", ww, wh);
-        lines.push_back({b, 0});
-        std::snprintf(b, sizeof b, "Draws / programs\t%llu / %llu", (unsigned long long)cnt.draws, (unsigned long long)cnt.programs);
-        lines.push_back({b, 0});
-        const char* pn = chan_pad[0] ? SDL_GetGamepadName(chan_pad[0]) : "none";
-        lines.push_back({std::string("Pad\t") + (pn ? pn : "?"), 0});
+        std::snprintf(b, sizeof b, "%.0f FPS", ov_fps);
+        lines.push_back({b, 4});
         std::string key;
         for (auto& l : lines) key += l.text + "|";
         key += std::to_string(px);
         if (key != ov_info_key || !ov_info_tex) {
             ov_info_key = key;
-            ov_info_h = ov_render(lines, px * 20, row, px, ov_info_px);
-            ov_info_w = px * 20;
+            ov_info_h = ov_render(lines, px * 5, px * 3 / 2, px, ov_info_px);
+            ov_info_w = px * 5;
             if (ov_info_h) ov_upload(ov_info_tex, ov_info_tw, ov_info_th, ov_info_px, ov_info_w, ov_info_h);
         }
         if (ov_info_h && ov_info_tex) ov_quad(ov_info_tex, 10, 10, ov_info_w, ov_info_h, ww, wh);

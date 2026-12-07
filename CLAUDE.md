@@ -3,7 +3,7 @@
 ## Goals
 - Native Windows PC port of **Viewtiful Joe (GameCube, US disc GVJE08)** by static recompilation: `main.dol` is translated PowerPC→C++ on the player's own PC from their own disc, then run on the **wiikit** register-level hardware runtime (GX on OpenGL 4.5, AX audio, SI pads, EXI memory card, DVD). Same method as the other wiikit ports.
 - Windows x64 only. Other regions (PAL/JP) are rejected by the game-ID check; adding one means new symbol names/hook addresses (not planned).
-- Everything user-facing lives in the in-game **F1 menu** (Esc/Enter/arrows/pad d-pad; Guide button also opens it) and in `recompful.ini`; **F3** shows fps/resolution/draws/pad. Add new options to `wiikit/runtime/overlay.inc` + `VideoOptions` (`video.h`) + the ini keys in `wiiboot.cpp` (+ a CLI flag for testing), and to `vj/recomplauncher.json` `settings` if the launcher should show them.
+- Everything user-facing lives in the in-game **F1 menu** (Esc/Enter/arrows/pad d-pad; Guide button also opens it; styled like the launcher: crimson stripes, yellow bar, Impact, in `overlay_text.cpp`) and in `recompful.ini`; **F2** shows the frame rate only (counted in presents, so movies read right). The window starts fullscreen unless `fullscreen = 0` in the ini or `--windowed`. Add new options to `wiikit/runtime/overlay.inc` + `VideoOptions` (`video.h`) + the ini keys in `wiiboot.cpp` (+ a CLI flag for testing), and to `vj/recomplauncher.json` `settings` if the launcher should show them.
 - Planned, not done: ultrawide view extension (widen FOV/viewport, anchor HUD), MSAA/FSR, frame interpolation, texture-replacement folder, Linux/Steam Deck build.
 
 ## Release requirements
@@ -23,7 +23,7 @@
 - **Launcher** `vj/launcher/Launcher.cs` (C# 5, .NET Framework `csc.exe`, built by `launcher/build.ps1`): owner-drawn window, logo drawn procedurally, runs `--check/--prepare` hidden and parses progress; settings write `recompful.ini`. Unknown ini keys must survive its rewrite.
 - **Runtime** (`wiikit/runtime/`): `gx.cpp`/`gxshader.cpp`/`gxtex.cpp` GX→GL (render scale S = 1–4, EFB 640×528×S); `video.cpp` window, XFB `present()`, input, rumble; `hw.cpp` VI/DI/SI/AI/DSP registers; `ax.cpp`/`audio.cpp` AX mixing + SDL audio; `memcard.cpp` Dolphin-compatible card in `data\saves`; `os.cpp`/`core.cpp` OS threads/interrupts; `disc.cpp` DVD.
 - **Picture fit**: `picture_rect()` in `video.cpp` — 4:3 or 16:9 per SYSCONF, scaled to the **full window height** (no VI-line shrink), centred; the mouse/pointer mapping uses the same rect.
-- **Input**: `classic_from_pad` maps SDL gamepads to Classic bits. Defaults (by label): A/Cross jump, B/Circle zoom, X/Square punch (GC Y), Y/Triangle kick (GC X), Back/Select = Z (skip cutscenes, Devil Trigger), Start pause, L/R VFX slow / Mach speed, right stick = C-stick zoom; analog triggers unused. Pad rebinding: ini `pad_<action> = <SDL button name>` (`pad_bind[8]`); keyboard rebinding rewrites the `[Classic Controller]` lines of `keys.txt` (Z writes ZL and Minus).
+- **Input**: `classic_from_pad` maps SDL gamepads to Classic bits. Defaults (by label): A/Cross jump, B/Circle zoom, X/Square punch (GC Y), Y/Triangle kick (GC X), analog triggers = Z (Devil Trigger), L/R VFX slow / Mach speed, right stick = C-stick zoom, Back/Select unused. Start pauses, and is turned into Z (skip) while `glyphs_skip_prompt()` (the "When you've had enough" text image was drawn in the last 400 ms; see `docs/dev/texture-hooks.md`). Keyboard/mouse: Space jump, J/left click punch, K/right click kick, F = Z, Q/E = L/R, Esc/Enter/Keypad Enter = Start, WASD move; keys held when the F1 menu closes are ignored until released. `keys.txt` has a `keys-version` line: `app.cpp` moves an older one to `keys.old.txt` and copies the new default. Pad rebinding: ini `pad_<action> = <SDL button name>` (`pad_bind[8]`); keyboard rebinding rewrites the `[Classic Controller]` lines of `keys.txt` (Z writes ZL and Minus).
 - **Button-prompt textures** (`wiikit/runtime/glyphs.cpp`): UI textures (`files/core/st*mes.eff`, `files/data/*.dat`, C4 format) are keyed by `hash_mem(tile data) ^ hash_mem(palette) ^ palette_fmt(2)`; `glyphs_known/glyphs_apply` run after decode in `gx.cpp` and box-filter CC0 PNGs (`vj/buttons/<xbox|playstation|switch>/`, user override `data/textures/buttons/<family>/`) into them. "Z Button" text images (432×70) are patched via the `zlines[]` table (erase rect, band, tail). Family follows the last-used device; keyboard keeps originals.
 - **Overlay**: `overlay.inc` (menu logic, ini, remap, GL quad) + `overlay_text.cpp` (GDI text → RGBA). Game input is zeroed while the menu is open (`update_pad`).
 - **Audio/FMV facts**: HVQM4 movies write YUY2 into the XFB from the CPU (present CPU-written XFBs) and stream PCM through AI in long blocks (`ai_big_blocks` plays them directly after 2 stale blocks); a never-written (all-zero) XFB decodes green, so `present()` shows black for it.
@@ -37,7 +37,7 @@
 
 ## Debugging
 - Boot headless first (`--no-video --quit-after N`), then GX frames (`--dump`), then AX audio, SI pads, EXI card. Stalls are almost always a missing device behaviour, not a CPU bug.
-- Env switches: `WIIKIT_PAD="45:A 50.5:@0.2,-0.1"` scripted pad input; `WIIKIT_OVERLAY` opens the F1/F3 overlay for screenshots; `WIIKIT_AUDIOSUM=1` per-second AI blocks played/dropped; `WIIKIT_TEXDUMP`, `WIIKIT_EFBDUMP[_EVERY]`, `WIIKIT_GXTRACE`, `WIIKIT_DRAWLOG`, `WIIKIT_PERF`, `WIIKIT_GLDEBUG`, `WIIKIT_DISCLOG`, `WIIKIT_SIDBG/DIDBG/VIDBG/DSPDBG`, `WIIKIT_PROFILE`.
+- Env switches: `WIIKIT_PAD="45:A 50.5:@0.2,-0.1"` scripted pad input; `WIIKIT_OVERLAY` opens the F1 menu (`m`) / F2 counter (`i`) for screenshots; `WIIKIT_AUDIOSUM=1` per-second AI blocks played/dropped; `WIIKIT_TEXDUMP`, `WIIKIT_EFBDUMP[_EVERY]`, `WIIKIT_GXTRACE`, `WIIKIT_DRAWLOG`, `WIIKIT_PERF`, `WIIKIT_GLDEBUG`, `WIIKIT_DISCLOG`, `WIIKIT_SIDBG/DIDBG/VIDBG/DSPDBG`, `WIIKIT_PROFILE`.
 - Finding prompt-texture hashes offline: parse the disc UI containers, reproduce the runtime hash in Python (see `docs/dev/texture-hooks.md`), view decoded sheets, confirm with the user which are real prompts.
 - Frame dumps are named by present count; read the newest lower-numbered frames, not stale files from earlier runs.
 
@@ -54,12 +54,14 @@
 
 ## Gotchas
 - Windows/Bash: heredocs and sed eat backslashes in Windows paths (use Python raw writes or `-SimpleMatch`); PowerShell variables are case-insensitive (`$d` clobbers `$D`); quote paths with spaces (`Recompful Joe.exe`).
+- RecompLauncher install folder: a recomp added from GitHub installs to `gh-<owner>-<repo>` (e.g. `gh-illuminaex-recompful-joe`); no manifest field controls it (checked schema + launcher). Only the listing/repo name can change it; don't chase it in `recomplauncher.json`.
 - Memory card: EXI ch0 dev0, needs ID in SRAM + EXT bit in CSR, DMA delayed, Dolphin-compatible `.raw` + `.gci`.
 - `OSLoadContext` inside interrupt handlers unwinds by exception: hooks need RAII cleanup.
 - Never copy the default graphics ini over a user's: unknown keys must survive.
 
 ## Status (keep updated)
 - 1.0 released (Windows x64). Works: launcher + one-time compile, rendering at 1–4× scale, widescreen/4:3, fit-to-height, audio, FMVs, memory card, gamepads/keyboard/mouse, Xbox/PlayStation/Switch prompt glyphs incl. Z-button text, F1 menu (fullscreen, vsync, frame limit, aniso, resolution, prompts, face buttons, vibration, pad/keyboard remap), F3 info.
+- Unreleased (built, not released): Start = pause/skip-cutscene, triggers = Devil Trigger, new keyboard map, fullscreen default, F2 fps-only, restyled F1 menu (see CHANGELOG Unreleased).
 - Unverified by real use: F1 remap flow, vsync/frame-limit/aniso effects, launcher logo after the rename, fullscreen on the user's monitor.
 - 1.0 includes the crash report, log header, issue template and CHANGELOG.md (the v1.0 release was re-published with them). Keep `CHANGELOG.md` current (Unreleased section).
 - Not in the launcher yet: vsync, fps_cap, aniso, rumble settings.

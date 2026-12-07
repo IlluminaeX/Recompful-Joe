@@ -1077,7 +1077,7 @@ const char* DEFAULT_KEYS =
     "# Space, Tab, Backspace, Left Shift, Up, Down, Left, Right, Keypad Enter, F1..F10...\n"
     "# Mouse buttons: Mouse Left, Mouse Right, Mouse Middle, Mouse X1, Mouse X2; Drag Left, Drag Right,\n"
     "# Drag Middle: the button held and the mouse moving fast (a swing: Shake = Drag Left).\n"
-    "# Fixed: Esc (the pause box), F11 and Alt+Enter (fullscreen), F12 (trace a frame's GX commands). Delete the file for the defaults.\n"
+    "# Fixed: F1 (the port's menu), F2 (fps), F11 and Alt+Enter (fullscreen), F12 (trace a frame's GX commands). Delete the file for the defaults.\n"
     "A     = Return, Keypad Enter, Mouse Left\n"
     "B     = Backspace, Mouse Right\n"
     "Up    = W, Up\n"
@@ -1095,23 +1095,25 @@ const char* DEFAULT_KEYS =
     "# A gamepad is a Classic Controller too, on the channels in the order the pads are plugged in. Channel 1\n"
     "# takes the keys, the mouse and the first pad at once (Input = Pad or Keyboard: only one of them;\n"
     "# wiiboot --input says the same).\n"
-    "# The pad: its triggers are ZL and ZR, its shoulders L and R, Start +, Back -, its guide button Home.\n"
+    "# The pad: its analog triggers are Z (Devil Trigger), its shoulders L and R, Start +, its guide button Home.\n"
     "# Face Buttons = Position: the right one is A, the bottom one B, the top one X, the left one Y (the\n"
     "# Classic's own layout); Label: the button labelled A (Cross) is A, B (Circle) B, X (Square) X, Y (Triangle) Y.\n"
     "# Dead Zone: how far the pad's sticks move before they count, of their travel.\n"
     "Input        = Auto\n"
     "Face Buttons = Label\n"
     "Dead Zone    = 0.15\n"
-    "A     = Return, Space\n"
+    "# Viewtiful Joe: Space jumps, J / left click punch, K / right click kick, F is Z (Devil Trigger), Q / E the VFX slow and\n"
+    "# Mach speed, Esc or Enter is Start: it pauses, and skips a cutscene while the game asks \"When you've had enough\".\n"
+    "A     = Space\n"
     "B     = Backspace, C\n"
-    "X     = R\n"
-    "Y     = F\n"
-    "L     = Left Shift\n"
+    "X     = K, Mouse Right\n"
+    "Y     = J, Mouse Left\n"
+    "L     = Q\n"
     "R     = E\n"
-    "ZL    = Mouse Right\n"
-    "ZR    = Mouse Left\n"
-    "Plus  = Tab\n"
-    "Minus = Q\n"
+    "ZL    = F\n"
+    "ZR    =\n"
+    "Plus  = Escape, Return, Keypad Enter\n"
+    "Minus = F\n"
     "Home  = H\n"
     "Up    = Up\n"
     "Down  = Down\n"
@@ -1303,7 +1305,7 @@ ClassicState classic_from_pad(SDL_Gamepad* g) {
         {SDL_GAMEPAD_BUTTON_DPAD_UP, CL_UP}, {SDL_GAMEPAD_BUTTON_DPAD_DOWN, CL_DOWN},
         {SDL_GAMEPAD_BUTTON_DPAD_LEFT, CL_LEFT}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, CL_RIGHT},
         {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, CL_L}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, CL_R},
-        {SDL_GAMEPAD_BUTTON_START, CL_PLUS}, {SDL_GAMEPAD_BUTTON_BACK, CL_MINUS | CL_ZL}, {SDL_GAMEPAD_BUTTON_GUIDE, CL_HOME}};
+        {SDL_GAMEPAD_BUTTON_START, CL_PLUS}, {SDL_GAMEPAD_BUTTON_GUIDE, CL_HOME}};
     // buttons the player moved (the overlay's menu): those buttons do only what they were given, and
     // each action leaves the button it had
     static const uint32_t act_bits[8] = {CL_A, CL_B, CL_Y, CL_X, CL_MINUS | CL_ZL, CL_PLUS, CL_L, CL_R};
@@ -1332,8 +1334,17 @@ ClassicState classic_from_pad(SDL_Gamepad* g) {
     s.buttons &= ~bound;
     for (int i = 0; i < 8; ++i)
         if (pad_bind[i] >= 0 && pad_bind[i] < SDL_GAMEPAD_BUTTON_COUNT && SDL_GetGamepadButton(g, (SDL_GamepadButton)pad_bind[i])) s.buttons |= act_bits[i];
-    // the analog triggers (L2 / R2) do nothing: Z is Back / Select. L and R, digital on the
-    // Classic Controller Pro, report their analog value full
+    // the analog triggers (L2 / R2) are Z (Devil Trigger) unless the player gave Z another button; Back / Select
+    // does nothing (Start skips a cutscene, see update_pad). L and R, digital on the Classic Controller Pro,
+    // report their analog value full
+    {
+        bool trig = !(bound & CL_MINUS) && (SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 12000 || SDL_GetGamepadAxis(g, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 12000);
+        static bool was_down = false;
+        static int logged = 0;   // the first few presses go to the log, so a player can check that a trigger counts as Z
+        if (trig && !was_down && logged < 20) { ++logged; rt_log("pad: analog trigger pressed -> Z (Devil Trigger / skip)"); }
+        was_down = trig;
+        if (trig) s.buttons |= CL_MINUS | CL_ZL;
+    }
     s.lt = s.buttons & CL_L ? 1.0f : 0.0f;
     s.rt = s.buttons & CL_R ? 1.0f : 0.0f;
     stick(g, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, s.lx, s.ly);
@@ -1370,14 +1381,24 @@ void update_rumble() {
     }
 }
 
+bool menu_was_open = false;
+std::vector<int> swallow;
+
 void update_pad() {
     if (ov_open) {   // the menu has the keys and the pad: the game sees nothing pressed
         std::lock_guard<std::mutex> lk(pad_mx);
         pad = PadState{};
         for (int i = 0; i < 4; ++i) { bool c = classic[i].connected; classic[i] = ClassicState{}; classic[i].connected = c; }
+        menu_was_open = true;
         return;
     }
     const bool* ks = SDL_GetKeyboardState(nullptr);
+    if (menu_was_open) {   // keys still held from closing the menu (Esc, Enter) do not reach the game until they are released
+        menu_was_open = false;
+        swallow.clear();
+        for (const Binding& k : bindings) if (!k.mouse && ks[k.key]) swallow.push_back((int)k.key);
+    }
+    swallow.erase(std::remove_if(swallow.begin(), swallow.end(), [&](int sc) { return !ks[sc]; }), swallow.end());
     PadState p;
     bool alt = SDL_GetModState() & SDL_KMOD_ALT;           // Alt+Enter is fullscreen, nothing else
     float mx = 0, my = 0;
@@ -1409,6 +1430,7 @@ void update_pad() {
         bool down = k.mouse ? (mb & k.mouse) != 0 && (!k.drag || dragging)
                             : ks[k.key] && !(alt && (k.key == SDL_SCANCODE_RETURN || k.key == SDL_SCANCODE_KP_ENTER));
         if (!down) continue;
+        if (!k.mouse && std::find(swallow.begin(), swallow.end(), (int)k.key) != swallow.end()) continue;
         if (k.classic) { cl |= k.bits; continue; }
         p.buttons |= k.bits;
         if (k.shake) p.shake = true;
@@ -1506,6 +1528,10 @@ void update_pad() {
             if (i == 0 && (ps.buttons || ps.lx || ps.ly || ps.rx || ps.ry)) glyphs_used((int)SDL_GetGamepadType(chan_pad[i]));
             merge(c[i], ps);
         }
+    // Start pauses; while the game asks "When you've had enough, press ..." it is the Z button that skips
+    if (glyphs_skip_prompt())
+        for (int i = 0; i < 4; ++i)
+            if (c[i].buttons & CL_PLUS) c[i].buttons = (c[i].buttons & ~CL_PLUS) | CL_MINUS | CL_ZL;
     update_rumble();
     std::lock_guard<std::mutex> lk(pad_mx);
     pad = p;
@@ -1817,7 +1843,7 @@ void video_run(const char* title) {
     warm_start();
 
     auto t0 = Clock::now(), t_title = t0;
-    uint64_t frames_then = 0;
+    uint64_t frames_then = 0, presents_then = 0;
     uint32_t seen = retraces.load();
     std::string base_title = title;
     for (;;) {
@@ -1837,19 +1863,6 @@ void video_run(const char* title) {
             // F12: the next frame's GX commands to a file (debugging, as WIIKIT_GXTRACE)
             if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F12 && !e.key.repeat)
                 gx_trace_next_frame();
-            // Esc: the port's menu in place of the Wii's Home Button menu.
-            // While it is open the renderer stops, and the game with it as
-            // soon as its FIFO record queue is full.
-            if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_ESCAPE && !e.key.repeat) {
-                const SDL_MessageBoxButtonData buttons[] = {
-                    {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Resume"},
-                    {0, 1, "Quit"}};
-                SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION, win, base_title.c_str(), "Paused.",
-                                          2, buttons, nullptr};
-                int choice = 0;
-                SDL_SetWindowRelativeMouseMode(win, false);
-                if (SDL_ShowMessageBox(&box, &choice) && choice == 1) quit = true;
-            }
         }
         if (ov_quit) quit = true;
         auto now = Clock::now();
@@ -1877,9 +1890,11 @@ void video_run(const char* title) {
         if (now - t_title >= std::chrono::seconds(1)) {
             double s = std::chrono::duration<double>(now - t_title).count();
             char buf[256];
-            std::snprintf(buf, sizeof buf, "%s  |  %.1f fps", base_title.c_str(), (double)(cnt.frames - frames_then) / s);
+            // the rate the picture changes at: presents, not GX frames (a movie is written into the XFB by the CPU and
+            // makes no GX frames, which the counter used to show as 0 fps)
+            ov_fps = (double)(cnt.presents - presents_then) / s;
+            std::snprintf(buf, sizeof buf, "%s  |  %.1f fps", base_title.c_str(), ov_fps);
             SDL_SetWindowTitle(win, buf);
-            ov_fps = (double)(cnt.frames - frames_then) / s;
             if (g_vperf_on && cnt.frames > frames_then) {
                 double f = (double)(cnt.frames - frames_then);
                 auto ms = [&](std::atomic<uint64_t>& a) { return (double)a.exchange(0) / 1e6 / f; };
@@ -1889,6 +1904,7 @@ void video_run(const char* title) {
                        "renderer %.1f, presenting %.1f ms", f / s, 1000.0 * s / f, vtx, tex, wait, draw, pres);
             }
             frames_then = cnt.frames;
+            presents_then = cnt.presents;
             t_title = now;
         }
         warm_poll();

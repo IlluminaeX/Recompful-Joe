@@ -14,3 +14,5 @@ int glyphs_epoch();                                               // changes whe
 bool glyphs_known(uint64_t key);                                  // one of the game's button pictures
 void glyphs_apply(uint64_t key, int w, int h, uint8_t* rgba);     // replaces the decoded picture, if a glyph is due
 void glyphs_refresh();                                            // the pictures are drawn again (a setting changed)
+void glyphs_seen(uint64_t key);                                   // a picture was just used for a draw (notes the cutscene skip prompt)
+bool glyphs_skip_prompt();                                        // the "When you've had enough, press ..." text is on screen: Start skips

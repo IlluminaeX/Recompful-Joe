@@ -67,7 +67,7 @@
       "new": {
         "scale": "auto",
         "aspect": "16:9",
-        "fullscreen": "0",
+        "fullscreen": "1",
         "input": "auto",
         "face": "label",
         "button_icons": "auto"
@@ -137,7 +137,7 @@
         }
       ],
       "defaults": {
-        "fullscreen": "0"
+        "fullscreen": "1"
       }
     },
     {

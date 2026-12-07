@@ -12,3 +12,6 @@ shaderlist.txt
 saves/
 dist/
 python/
+
+# local caches
+cache/
