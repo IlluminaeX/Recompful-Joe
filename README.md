@@ -49,7 +49,7 @@ Check `setup.log` (build) and `run.log` (game) in the data folder. To rebuild th
 (or run `Recompful Joe.exe --prepare --force --game=<disc>`).
 
 ## Building from source
-`vj/package.ps1` builds the runtime and launcher and packages `dist/RecompfulJoe`; `vj/release.ps1` also audits that no game data is inside and writes the zip and checksum. It needs a `tools/` folder with LLVM-mingw, CMake, a standalone Python and `dtk` (not included in this repository). `wiikit/` is the recompilation runtime this port is built on, with this port's changes.
+`build.ps1` (`vj/package.ps1`) builds the runtime and launcher and packages `dist/RecompfulJoe`; `release.ps1` (`vj/release.ps1`) also audits that no game data is inside and writes the zip and checksum. It needs a `tools/` folder with LLVM-mingw, CMake, a standalone Python and `dtk` (not included in this repository). `wiikit/` is the recompilation runtime this port is built on, with this port's changes.
 
 ## Credits
 - **wiikit** by Samuele Voltan (MIT): recompiler and runtime.
