@@ -48,6 +48,9 @@ Set the `RECOMPLAUNCHER_DATA` environment variable to put it somewhere else. To 
 Check `setup.log` (build) and `run.log` (game) in the data folder. To rebuild the game, press COMPILE GAME again
 (or run `Recompful Joe.exe --prepare --force --game=<disc>`).
 
+## Reporting problems
+Open an issue at https://github.com/IlluminaeX/recompful-joe/issues and attach the log from the `data` folder next to the exe: `run.log` for the game (it holds the newest run; after a crash it ends with a `==== CRASH ====` block), `setup.log` for the one-time compile. The log lists your version, Windows version and settings, and contains no folder or user names. Never attach game files, disc images or saves. RecompLauncher users get the same log in the crash report it offers to send.
+
 ## Building from source
 `build.ps1` (`vj/package.ps1`) builds the runtime and launcher and packages `dist/RecompfulJoe`; `release.ps1` (`vj/release.ps1`) also audits that no game data is inside and writes the zip and checksum. It needs a `tools/` folder with LLVM-mingw, CMake, a standalone Python and `dtk` (not included in this repository). `wiikit/` is the recompilation runtime this port is built on, with this port's changes.
 

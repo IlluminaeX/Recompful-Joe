@@ -41,6 +41,13 @@
 - Finding prompt-texture hashes offline: parse the disc UI containers, reproduce the runtime hash in Python (see `docs/dev/texture-hooks.md`), view decoded sheets, confirm with the user which are real prompts.
 - Frame dumps are named by present count; read the newest lower-numbered frames, not stale files from earlier runs.
 
+## Crash reports and logs
+- RecompLauncher already does the reporting: after a crash it shows the newest `.log` in `folders.logs` (= `{data}` in `vj/recomplauncher.json`) and sends it with the player's report; a failed setup shows the last 10 lines `app.cpp` prints (reason last) with Copy / Open Full Log. Claiming the recomp at recomplauncher.com/dev (maintainer's account) is what lets the maintainer read those reports. No own uploader: never send anything automatically.
+- `vj/app.cpp`: `write_header()` puts version, Windows build, CPU count, RAM and the ini settings (lines without paths) at the top of `run.log`; `crash_filter` (SetUnhandledExceptionFilter) prints `==== CRASH ====` with exception code, `module+offset` of the fault, read/write/execute address for access violations, a 48-frame stack (module file names only, never folders), then lets the process die with the exception code (the launcher treats non-zero as a crash). `RECOMPFUL_VERSION` there is the version in the log: bump it with every release.
+- `RECOMPFUL_CRASHTEST=1` makes the exe crash on purpose right after the header to test this (needs the normal install so `--check` passes; run `dist\RecompfulJoe\Recompful Joe.exe`). Offsets in `recompful.dll` can't be mapped to guest functions without that player's build: ask for `setup.log` and the version too.
+- `run.log` is truncated every launch (holds the newest run); `setup.log` every compile. Logs must never contain user names or folders: check `grep -c "Users"` on a fresh log after adding any new `printf`. GitHub: `.github/ISSUE_TEMPLATE/bug_report.yml` asks for the log; README "Reporting problems".
+- Not done: mapping a crash address to the nearest recompiled guest function; minidumps; `exit_codes` in the manifest (quitting from the F1 menu exits 0).
+
 ## Testing guidance
 - Measure before claiming a fix (log counters, scan dumps). Ask the user to verify only what can't be measured (audio feel, input feel, fullscreen on their monitor).
 - A scripted run (`WIIKIT_PAD`) plus `--dump` is the reproducible way to check menus/cutscenes; the overlay can't be driven by SendKeys-style injection.
@@ -54,6 +61,7 @@
 ## Status (keep updated)
 - 1.0 released (Windows x64). Works: launcher + one-time compile, rendering at 1–4× scale, widescreen/4:3, fit-to-height, audio, FMVs, memory card, gamepads/keyboard/mouse, Xbox/PlayStation/Switch prompt glyphs incl. Z-button text, F1 menu (fullscreen, vsync, frame limit, aniso, resolution, prompts, face buttons, vibration, pad/keyboard remap), F3 info.
 - Unverified by real use: F1 remap flow, vsync/frame-limit/aniso effects, launcher logo after the rename, fullscreen on the user's monitor.
+- 1.0.1 (unreleased, in the working tree): crash report + log header + issue template + CHANGELOG.md. Keep `CHANGELOG.md` current (Unreleased section).
 - Not in the launcher yet: vsync, fps_cap, aniso, rumble settings.
 
 ## Next steps

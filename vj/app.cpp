@@ -12,12 +12,71 @@
 #include <shellapi.h>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
 int wiiboot_main(int argc, char** argv);
 
+#define RECOMPFUL_VERSION "1.0.1"
+
 namespace {
+
+// ---- reports: what a player attaches to a GitHub issue (RecompLauncher sends the newest .log in the data folder) ----
+// No user names or folders go into the log: modules are printed by file name only.
+std::string where(void* a) {   // "recompful.dll+0x1234": which module, and where in it
+    HMODULE m = nullptr;
+    char path[MAX_PATH] = "?";
+    char out[MAX_PATH + 32];
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)a, &m)) {
+        GetModuleFileNameA(m, path, MAX_PATH);
+        const char* b = std::strrchr(path, '\\');
+        std::snprintf(out, sizeof out, "%s+0x%llx", b ? b + 1 : path, (unsigned long long)((char*)a - (char*)m));
+    } else std::snprintf(out, sizeof out, "%p", a);
+    return out;
+}
+
+LONG WINAPI crash_filter(EXCEPTION_POINTERS* ep) {
+    static volatile LONG once = 0;
+    if (InterlockedExchange(&once, 1)) return EXCEPTION_CONTINUE_SEARCH;
+    EXCEPTION_RECORD* r = ep->ExceptionRecord;
+    std::fprintf(stderr, "\n==== CRASH ====\nRecompful Joe " RECOMPFUL_VERSION ": exception 0x%08lX at %s\n", r->ExceptionCode, where(r->ExceptionAddress).c_str());
+    if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r->NumberParameters >= 2)
+        std::fprintf(stderr, "%s address 0x%llx\n", r->ExceptionInformation[0] == 0 ? "read of" : r->ExceptionInformation[0] == 1 ? "write to" : "execute of",
+                     (unsigned long long)r->ExceptionInformation[1]);
+    void* st[48];
+    USHORT n = CaptureStackBackTrace(0, 48, st, nullptr);
+    for (USHORT i = 0; i < n; ++i) std::fprintf(stderr, "  #%u %s\n", (unsigned)i, where(st[i]).c_str());
+    std::fprintf(stderr, "==== END CRASH (attach this file to the issue) ====\n");
+    std::fflush(stderr);
+    return EXCEPTION_CONTINUE_SEARCH;   // the process ends with the exception code; the launcher shows the crash report
+}
+
+void write_header(const std::wstring& data) {   // first lines of run.log: what a developer asks for first
+    OSVERSIONINFOW v = {sizeof v};
+    typedef LONG(WINAPI * RtlGetVersionFn)(OSVERSIONINFOW*);
+    if (auto f = (RtlGetVersionFn)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion")) f(&v);
+    SYSTEM_INFO si;
+    GetNativeSystemInfo(&si);
+    MEMORYSTATUSEX ms = {sizeof ms};
+    GlobalMemoryStatusEx(&ms);
+    std::fprintf(stderr, "Recompful Joe " RECOMPFUL_VERSION " | Windows %lu.%lu build %lu | %lu logical CPUs | %llu MB RAM\n",
+                 v.dwMajorVersion, v.dwMinorVersion, v.dwBuildNumber, si.dwNumberOfProcessors, (unsigned long long)(ms.ullTotalPhys >> 20));
+    FILE* f = nullptr;   // the settings (no paths in them), so a report shows what the player had
+    _wfopen_s(&f, (data + L"\\recompful.ini").c_str(), L"rb");
+    if (f) {
+        char line[256];
+        std::fprintf(stderr, "settings:");
+        while (std::fgets(line, sizeof line, f)) {
+            std::string l = line;
+            while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+            if (!l.empty() && l.find('\\') == std::string::npos) std::fprintf(stderr, " [%s]", l.c_str());
+        }
+        std::fprintf(stderr, "\n");
+        std::fclose(f);
+    }
+    std::fflush(stderr);
+}
 
 std::string utf8(const std::wstring& w) {
     if (w.empty()) return {};
@@ -198,6 +257,9 @@ int main(int, char**) {
             _wfreopen((data + L"\\run.log").c_str(), L"ab", stderr);
         }
     }
+    SetUnhandledExceptionFilter(crash_filter);
+    write_header(data);
+    if (std::getenv("RECOMPFUL_CRASHTEST")) *(volatile int*)nullptr = 1;   // test of the crash report
     std::vector<std::string> u = {utf8(inst + L"\\Recompful Joe.exe"), utf8(data + L"\\orig"),
                                   "--module", utf8(data + L"\\recompful.dll"), "--symbols", utf8(data + L"\\symbols.tsv"),
                                   "--fonts", utf8(inst + L"\\tools\\dolphin-sys")};

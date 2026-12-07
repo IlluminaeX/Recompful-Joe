@@ -37,7 +37,7 @@ Set the `RECOMPLAUNCHER_DATA` environment variable to put it somewhere else. To 
 `wrong-input` for a bad disc.
 
 ## Troubleshooting
-Check `setup.log` (build) and `run.log` (game) in the data folder. To rebuild the game, press COMPILE GAME again
+To report a problem, attach `run.log` (it ends with a `==== CRASH ====` block after a crash) or `setup.log` from the data folder to a GitHub issue; they contain no user names or folders and never any game files. Check `setup.log` (build) and `run.log` (game) in the data folder. To rebuild the game, press COMPILE GAME again
 (or run `Recompful Joe.exe --prepare --force --game=<disc>`).
 
 ## Licenses
