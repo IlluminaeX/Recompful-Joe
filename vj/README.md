@@ -1,0 +1,44 @@
+# Recompful Joe
+
+A PC port of the GameCube game **Viewtiful Joe (US, GVJE08)**, built from **your own disc** on your own PC.
+Nothing from the game is in this download: no game files and no recompiled game code.
+
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
+## Requirements
+- **Windows 10 or 11, 64-bit only.**
+- A GPU with OpenGL 4.5.
+- About 1.5 GB free disk space and a minute or two for the one-time build.
+- Your own Viewtiful Joe (US) disc image: `.iso`, `.rvz`, `.gcm`, `.wia`, `.ciso` or `.gcz`.
+
+## First run
+1. Start **Recompful Joe Launcher.exe**.
+2. Click **Browse** and choose your disc image.
+3. Click **COMPILE GAME**. The disc is read, the game code is translated and compiled for your PC (once).
+4. **PLAY** unlocks when it finishes. Later runs go straight to PLAY.
+
+A wrong region or a different game is rejected by its game ID.
+You can also start `Recompful Joe.exe` directly; if the game is not built yet it opens the launcher.
+
+## Controls
+Default is *by label*: Cross / A = jump (the game's A), Circle / B = the game's B.
+Keyboard keys are in `keys.txt` inside the data folder (see below). Gamepads are hot-pluggable, up to 4 players, with rumble.
+Switch to *by position* in the launcher if you prefer the GameCube layout.
+X / Square punches, Y / Triangle kicks, Back / Select is Z (skip cutscenes, Devil Trigger); the analog triggers do nothing. The game's on-screen A, B, L, R and stick prompts show the buttons of the pad you last used (Xbox, PlayStation or Switch); the keyboard keeps the game's own pictures. Change this under *Button icons* in the launcher, or drop your own PNGs into `data/textures/buttons/<xbox|playstation|switch>/` (`a b l r z stick_l stick_r`).
+
+## Where files go
+Everything generated lives in the `data` folder next to the exe (never shared, never inside the download):
+`orig` (your extracted disc, so the `.iso` can be deleted afterwards), `recompful.dll` (the compiled game), `recompful.ini` (settings), `keys.txt`,
+`saves` (Dolphin-compatible memory card), `cache` (shader cache), `setup.log`, `run.log`.
+Set the `RECOMPLAUNCHER_DATA` environment variable to put it somewhere else. To move the game, move the whole folder.
+
+## RecompLauncher
+`recomplauncher.json` lets RecompLauncher install, prepare and run this port. Setup prints `progress` lines and
+`wrong-input` for a bad disc.
+
+## Troubleshooting
+Check `setup.log` (build) and `run.log` (game) in the data folder. To rebuild the game, press COMPILE GAME again
+(or run `Recompful Joe.exe --prepare --force --game=<disc>`).
+
+## Licenses
+See `LICENSE` and `NOTICE.txt`. Unofficial fan project.
