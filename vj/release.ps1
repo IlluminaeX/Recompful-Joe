@@ -1,7 +1,7 @@
 # Prepares a release: packages, AUDITS that nothing of the game or the player's data is inside, zips,
 # and writes SHA-256 checksums. It publishes NOTHING: creating the GitHub release, uploading and listing
 # are done by hand when the maintainer says so.
-#   powershell -File vj\release.ps1 [-Version 0.1.0] [-NoBuild]
+#   powershell -File vj\release.ps1 [-Version 1.0] [-NoBuild]
 param([string]$Version = '0.0.0', [switch]$NoBuild)
 $ErrorActionPreference = 'Stop'
 $P = Split-Path -Parent $PSScriptRoot
