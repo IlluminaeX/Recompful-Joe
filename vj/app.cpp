@@ -18,7 +18,7 @@
 
 int wiiboot_main(int argc, char** argv);
 
-#define RECOMPFUL_VERSION "1.0.1"
+#define RECOMPFUL_VERSION "1.0"
 
 namespace {
 

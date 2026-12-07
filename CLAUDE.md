@@ -61,7 +61,7 @@
 ## Status (keep updated)
 - 1.0 released (Windows x64). Works: launcher + one-time compile, rendering at 1–4× scale, widescreen/4:3, fit-to-height, audio, FMVs, memory card, gamepads/keyboard/mouse, Xbox/PlayStation/Switch prompt glyphs incl. Z-button text, F1 menu (fullscreen, vsync, frame limit, aniso, resolution, prompts, face buttons, vibration, pad/keyboard remap), F3 info.
 - Unverified by real use: F1 remap flow, vsync/frame-limit/aniso effects, launcher logo after the rename, fullscreen on the user's monitor.
-- 1.0.1 (unreleased, in the working tree): crash report + log header + issue template + CHANGELOG.md. Keep `CHANGELOG.md` current (Unreleased section).
+- 1.0 includes the crash report, log header, issue template and CHANGELOG.md (the v1.0 release was re-published with them). Keep `CHANGELOG.md` current (Unreleased section).
 - Not in the launcher yet: vsync, fps_cap, aniso, rumble settings.
 
 ## Next steps
