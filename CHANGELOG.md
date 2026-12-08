@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.1
+- `run.log` is now always written to the data folder, also when the game is started from RecompLauncher (it was empty there, so crash reports had no log).
+
 ## 1.1
 - Fullscreen is the default (switch it in the launcher or with F1 / F11).
 - Start pauses; while the game shows the "When you've had enough" prompt it skips the cutscene instead. Back / Select no longer is Z; the analog triggers are Z (Devil Trigger). The prompt pictures show Start / Esc and the trigger.

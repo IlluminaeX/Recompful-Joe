@@ -18,7 +18,7 @@
 
 int wiiboot_main(int argc, char** argv);
 
-#define RECOMPFUL_VERSION "1.1"
+#define RECOMPFUL_VERSION "1.1.1"
 
 namespace {
 
@@ -261,11 +261,9 @@ int main(int, char**) {
     CopyFileW((inst + L"\\keys.txt").c_str(), (data + L"\\keys.txt").c_str(), TRUE);   // default key map; never overwrites
     SetCurrentDirectoryW(data.c_str());
     {   // a program with no console: its log goes to a file
-        HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-        if (!h || h == INVALID_HANDLE_VALUE || GetFileType(h) == FILE_TYPE_UNKNOWN) {
-            _wfreopen((data + L"\\run.log").c_str(), L"wb", stdout);
-            _wfreopen((data + L"\\run.log").c_str(), L"ab", stderr);
-        }
+        // always, even when a launcher gave us a pipe: crash reports need the file
+        _wfreopen((data + L"\\run.log").c_str(), L"wb", stdout);
+        _wfreopen((data + L"\\run.log").c_str(), L"ab", stderr);
     }
     SetUnhandledExceptionFilter(crash_filter);
     write_header(data);
