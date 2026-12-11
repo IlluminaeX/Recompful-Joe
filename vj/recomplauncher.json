@@ -141,6 +141,52 @@
       }
     },
     {
+      "id": "retroachievements",
+      "label": "RetroAchievements",
+      "group": "Controls",
+      "help": "Casual achievements on retroachievements.org. Sign in from the game's F1 menu (RetroAchievements page, needs a keyboard) or the bundled launcher. Takes effect the next time you start the game.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "retroachievements": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "retroachievements": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "retroachievements": "0"
+      }
+    },
+    {
+      "id": "interpolation",
+      "label": "Frame interpolation",
+      "group": "Video",
+      "help": "Auto turns smooth in-between frames on whenever the picture is shown faster than 60 fps (frame limit above 60, or VSync on a screen above 60 Hz); at 60 or less it is off. Experimental; adds about one frame of delay. The game itself still runs at 60.",
+      "choices": [
+        {
+          "label": "Auto",
+          "set": {
+            "interpolation": "auto"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "interpolation": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "interpolation": "auto"
+      }
+    },
+    {
       "id": "scale",
       "label": "Resolution",
       "group": "Video",

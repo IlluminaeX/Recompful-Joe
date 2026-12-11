@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2
+
+- Frame interpolation (F1 > Frame interpolation = Auto, ini `interpolation = auto|0`, `--no-interp`): whenever the picture is shown faster than 60 fps (Frame limit above 60, or VSync on a screen above 60 Hz) in-between frames made from the motion between the game's frames are shown, so 120/144/180 Hz screens get smooth motion; at 60 or less it is off. The game itself still runs at 60; the cost is about one frame (17 ms) of delay. Experimental: fast or new things on screen can show small artifacts. The fps counter no longer reads thousands with VSync on.
+- Real 16:9 (launcher: WIDESCREEN next to FULLSCREEN; F1 > Aspect ratio; ini `aspect = 16:9`): the 3D world is widened (more of the stage at both sides) and everything 2D (menus and backgrounds, HUD at the screen edges, text, film-strip frame, fades) is drawn over the whole 16:9 screen; movies stay 4:3 with bars. `--stretch` gives the old stretched picture.
+- Fixed: a stale movie frame (e.g. a still of Joe transformed) could flash during loads and cutscenes, and the picture could jump between 4:3 and 16:9.
+- Frame interpolation is not used in cutscenes (movies and the film-strip cutscenes) and shows the game's flashes at once; it only blends when the match is good, so there is less smearing and ghosting.
+- Fixed: with frame interpolation, 30 fps movies and scenes looked like they flickered or juddered (the repeat of each picture restarted the interpolation); repeats are now ignored.
+- Audio: the log now says what the audio device runs at, and a device that takes nothing for 200 ms gets its stream restarted instead of dropping sound for good (for "sound stuttering" reports).
+- RetroAchievements (casual mode, retroachievements.org): sign in from the launcher's ACHIEVEMENTS button or in the game under F1 > RetroAchievements (type your user name and password; a keyboard is needed). The disc hash is made while the game is built (also from .rvz/.wia/.ciso/.gcz). RecompLauncher users get an on/off setting.
+- Recomp Achievements (RecompLauncher's own system): the game reports named events (movies and stage files starting, save loads) to RecompLauncher. The list of achievements for them is hosted by RecompLauncher.
+
 ## 1.1.1
 - `run.log` is now always written to the data folder, also when the game is started from RecompLauncher (it was empty there, so crash reports had no log).
 

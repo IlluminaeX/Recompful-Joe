@@ -15,8 +15,10 @@ const OvAct ov_acts[] = {
 };
 constexpr int kOvActs = (int)(sizeof ov_acts / sizeof ov_acts[0]);
 
-enum OvPage { OV_MAIN, OV_PAD, OV_KEYS };
+enum OvPage { OV_MAIN, OV_PAD, OV_KEYS, OV_RA };
 int ov_page = OV_MAIN, ov_sel = 0;
+int ov_text = 0;                    // RetroAchievements sign-in: 1 typing the user name, 2 the password
+std::string ov_ra_user, ov_ra_pass;
 int ov_capture = -1;                 // an action waiting for the button or key that is to press it
 bool ov_info = false, ov_dirty = true;
 double ov_fps = 0;
@@ -136,6 +138,15 @@ void ov_build() {
             opt.fps_cap = kCaps[i];
             ini_set("fps_cap", opt.fps_cap ? std::to_string(opt.fps_cap) : "off");
         });
+        add("Aspect ratio", opt.widescreen ? "16:9" : "4:3", [](int) {
+            opt.widescreen = !opt.widescreen;
+            ini_set("aspect", opt.widescreen ? "16:9" : "4:3");
+        });
+        add("Frame interpolation", opt.interp ? "Auto" : "Off", [](int) {
+            opt.interp = !opt.interp;
+            interp_reset();
+            ini_set("interpolation", opt.interp ? "auto" : "0");
+        });
         add("Anisotropic filtering", opt.aniso > 1 ? std::to_string(opt.aniso) + "x" : "Off", [](int d) {
             int i = cycle(idx_of(kAniso, opt.aniso), 5, d ? d : 1);
             opt.aniso = kAniso[i];
@@ -171,9 +182,36 @@ void ov_build() {
             rumble_enabled = !rumble_enabled;
             ini_set("rumble", rumble_enabled ? "1" : "0");
         });
+        add("RetroAchievements...", "", [](int) { ov_page = OV_RA; ov_sel = 0; });
         add("Gamepad buttons...", "", [](int) { ov_page = OV_PAD; ov_sel = 0; });
         add("Keyboard keys...", "", [](int) { ov_page = OV_KEYS; ov_sel = 0; });
         add("Quit game", "", [](int) { ov_quit = true; });
+    } else if (ov_page == OV_RA) {
+        static const char* kSt[] = {"Off", "Signed out", "Signing in...", "Signed in", "Loading...", "Active", "No set for this disc"};
+        add("Back", "", [](int) { ov_page = OV_MAIN; ov_sel = 0; });
+        add("RetroAchievements", opt.retro_ach ? "On" : "Off (applies at next start)", [](int) {
+            opt.retro_ach = !opt.retro_ach;
+            ini_set("retroachievements", opt.retro_ach ? "1" : "0");
+            if (opt.retro_ach) achieve_ra_enable();
+        });
+        add("Status", achieve_running() ? kSt[std::clamp(achieve_status(), 0, 6)] : "Off", [](int) {});
+        if (achieve_user().empty()) {
+            add("User name", ov_ra_user + (ov_text == 1 ? "_" : ""), [](int) { ov_text = 1; SDL_StartTextInput(win); });
+            add("Password", std::string(ov_ra_pass.size(), '*') + (ov_text == 2 ? "_" : ""), [](int) { ov_text = 2; SDL_StartTextInput(win); });
+            add("Sign in (needs a keyboard)", "", [](int) {
+                if (ov_ra_user.empty() || ov_ra_pass.empty()) return;
+                opt.retro_ach = true;
+                ini_set("retroachievements", "1");
+                achieve_ra_enable();
+                achieve_login(ov_ra_user, ov_ra_pass);
+                ov_ra_pass.clear();
+            });
+        } else {
+            add("Account", achieve_user(), [](int) {});
+            add("Sign out", "", [](int) { achieve_signout(); });
+        }
+        if (!achieve_message().empty()) add("Last message", achieve_message(), [](int) {});
+        add("Casual mode. Powered by RetroAchievements", "retroachievements.org", [](int) {});
     } else {
         const bool pad_page = ov_page == OV_PAD;
         add("Back", "", [](int) { ov_page = OV_MAIN; ov_sel = 0; });
@@ -216,8 +254,23 @@ bool ov_event(const SDL_Event& e) {
     if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) {
         ov_open = !ov_open; ov_page = OV_MAIN; ov_sel = 0; ov_capture = -1; ov_dirty = true; return true;
     }
-    if (!ov_open) return false;
+    if (!ov_open) { if (ov_text) { ov_text = 0; SDL_StopTextInput(win); } return false; }
     ov_dirty = true;
+    if (ov_text) {   // typing the RetroAchievements user name or password
+        std::string& field = ov_text == 1 ? ov_ra_user : ov_ra_pass;
+        if (e.type == SDL_EVENT_TEXT_INPUT) { if (field.size() < 64) field += e.text.text; return true; }
+        if (e.type == SDL_EVENT_KEY_DOWN) {
+            SDL_Scancode k = e.key.scancode;
+            if (k == SDL_SCANCODE_BACKSPACE) { if (!field.empty()) field.pop_back(); }
+            else if (k == SDL_SCANCODE_V && (e.key.mod & SDL_KMOD_CTRL)) { if (char* c = SDL_GetClipboardText()) { field += c; SDL_free(c); if (field.size() > 64) field.resize(64); } }
+            else if (k == SDL_SCANCODE_RETURN || k == SDL_SCANCODE_KP_ENTER || k == SDL_SCANCODE_ESCAPE || k == SDL_SCANCODE_TAB) {
+                if (ov_text == 1 && k != SDL_SCANCODE_ESCAPE) ov_text = 2;      // user name done: on to the password
+                else { ov_text = 0; SDL_StopTextInput(win); }
+            }
+            return true;
+        }
+        return e.type == SDL_EVENT_KEY_UP || e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    }
     int nav = 0, dir = 0;       // nav: -1 up, 1 down; dir: -1 left, 1 right; act: enter
     bool act = false, back = false;
     if (ov_capture >= 0) {
@@ -317,17 +370,21 @@ void ov_quad(GLuint tex, int x, int y, int w, int h, int ww, int wh) {
 }
 
 void ov_draw(int ww, int wh) {
-    if (!ov_open && !ov_info) return;
+    auto& toasts = achieve_toasts();
+    double tnow = (double)SDL_GetTicks() / 1000.0;
+    while (!toasts.empty() && toasts.front().until < tnow) toasts.erase(toasts.begin());
+    if (!ov_open && !ov_info && toasts.empty()) return;
     int px = std::clamp(wh / 32, 14, 40), row = px * 3 / 2 + 4;
     if (ov_open) {
         int w = std::min(ww - 20, px * 30);
+        if (ov_page == OV_RA) ov_dirty = true;   // the sign-in status changes by itself
         if (ov_dirty || ww != ov_last_ww || wh != ov_last_wh || !ov_tex) {
             ov_build();
             std::vector<OvLine> lines;
-            lines.push_back({ov_page == OV_MAIN ? "SETTINGS" : ov_page == OV_PAD ? "GAMEPAD BUTTONS" : "KEYBOARD KEYS", 1});
+            lines.push_back({ov_page == OV_MAIN ? "SETTINGS" : ov_page == OV_PAD ? "GAMEPAD BUTTONS" : ov_page == OV_RA ? "RETROACHIEVEMENTS" : "KEYBOARD KEYS", 1});
             for (size_t i = 0; i < ov_items.size(); ++i)
                 lines.push_back({ov_items[i].label + (ov_items[i].value.empty() ? "" : "\t" + ov_items[i].value), (int)i == ov_sel ? 2 : 0});
-            std::string hint = ov_capture >= 0 ? "Esc: cancel" : "Up/Down choose    Left/Right/Enter change    Esc back";
+            std::string hint = ov_text ? "Type    Enter: next / done    Esc: done    Ctrl+V: paste" : ov_capture >= 0 ? "Esc: cancel" : "Up/Down choose    Left/Right/Enter change    Esc back";
             lines.push_back({hint, 3});
             ov_panel_h = ov_render(lines, w, row, px, ov_px);
             ov_panel_w = w;
@@ -336,6 +393,25 @@ void ov_draw(int ww, int wh) {
             ov_last_ww = ww; ov_last_wh = wh;
         }
         if (ov_panel_h && ov_tex) ov_quad(ov_tex, (ww - ov_panel_w) / 2, std::max(10, (wh - ov_panel_h) / 2), ov_panel_w, ov_panel_h, ww, wh);
+    }
+    if (!toasts.empty()) {   // a RetroAchievements popup, top right
+        static std::vector<uint8_t> tpx;
+        static GLuint ttex = 0;
+        static int ttw = 0, tth = 0, tw = 0, th = 0;
+        static std::string tkey;
+        const AchToast& t = toasts.front();
+        std::string key = t.title + "|" + t.text + "|" + std::to_string(t.points) + "|" + std::to_string(px);
+        if (key != tkey || !ttex) {
+            tkey = key;
+            std::vector<OvLine> lines;
+            lines.push_back({"RETROACHIEVEMENTS", 3});
+            lines.push_back({t.title + (t.points ? "	" + std::to_string(t.points) + " pts" : std::string()), 1});
+            lines.push_back({t.text, 0});
+            tw = std::min(ww - 20, px * 26);
+            th = ov_render(lines, tw, px * 3 / 2 + 4, px, tpx);
+            if (th) ov_upload(ttex, ttw, tth, tpx, tw, th);
+        }
+        if (th && ttex) ov_quad(ttex, ww - tw - 10, 10, tw, th, ww, wh);
     }
     if (ov_info) {   // F2: the frame rate, nothing else
         char b[32];

@@ -116,7 +116,7 @@ namespace RecompfulJoe
             try
             {
                 Directory.CreateDirectory(dataDir);
-                string[] known = { "scale", "aspect", "input", "face", "button_icons", "fullscreen" };
+                string[] known = { "scale", "aspect", "input", "face", "button_icons", "fullscreen", "retroachievements" };
                 List<string> lines = new List<string>();
                 HashSet<string> seen = new HashSet<string>();
                 if (File.Exists(IniPath))
@@ -151,19 +151,18 @@ namespace RecompfulJoe
         {
             Add("disc", "", null, null, Kind.Button, 488, 44, 366, 34);
             Row("chip", "scale", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "1X", "1" }, new[] { "2X", "2" }, new[] { "3X", "3" }, new[] { "4X", "4" } }, 98);
-            Row("chip", "aspect", Kind.Chip, new[] { new[] { "16:9 WIDESCREEN", "16:9" }, new[] { "4:3 ORIGINAL", "4:3" } }, 152);
-            Row("chip", "input", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "GAMEPAD", "pad" }, new[] { "KEYBOARD", "keyboard" } }, 206);
-            Row("chip", "face", Kind.Chip, new[] { new[] { "LABEL: CROSS = JUMP", "label" }, new[] { "POSITION", "position" } }, 260);
-            Row("chip", "button_icons", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "XBOX", "xbox" }, new[] { "PS", "playstation" }, new[] { "SWITCH", "switch" }, new[] { "GC", "original" } }, 314);
-            Row("toggle", "toggle", Kind.Toggle, new[] { new[] { "FULLSCREEN", "fullscreen" } }, 368);
-            Row("folder", "folder", Kind.Button, new[] { new[] { "SAVES", "saves" }, new[] { "GAME FILES", "game" }, new[] { "LOG", "log" } }, 422);
+            Row("chip", "input", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "GAMEPAD", "pad" }, new[] { "KEYBOARD", "keyboard" } }, 152);
+            Row("chip", "face", Kind.Chip, new[] { new[] { "LABEL: CROSS = JUMP", "label" }, new[] { "POSITION", "position" } }, 206);
+            Row("chip", "button_icons", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "XBOX", "xbox" }, new[] { "PS", "playstation" }, new[] { "SWITCH", "switch" }, new[] { "GC", "original" } }, 260);
+            Row("toggle", "toggle", Kind.Toggle, new[] { new[] { "FULLSCREEN", "fullscreen" }, new[] { "WIDESCREEN", "widescreen" } }, 314);
+            Row("folder", "folder", Kind.Button, new[] { new[] { "SAVES", "saves" }, new[] { "GAME FILES", "game" }, new[] { "LOG", "log" }, new[] { "ACHIEVEMENTS", "ra" } }, 368);
             Add("compile", "COMPILE GAME", null, null, Kind.Big, 44, 338, 396, 50);
             Add("play", "PLAY", null, null, Kind.Big, 44, 398, 396, 64);
         }
 
         bool IsOn(Widget w)
         {
-            if (w.Kind == Kind.Toggle) return cfg[w.Value] == "1";
+            if (w.Kind == Kind.Toggle) return w.Value == "widescreen" ? cfg["aspect"] != "4:3" : cfg[w.Value] == "1";
             if (w.Kind == Kind.Chip) return cfg[w.Group] == w.Value;
             return false;
         }
@@ -185,8 +184,11 @@ namespace RecompfulJoe
             switch (w.Id)
             {
                 case "chip": cfg[w.Group] = w.Value; SaveSettings(); break;
-                case "toggle": cfg[w.Value] = cfg[w.Value] == "1" ? "0" : "1"; SaveSettings(); break;
-                case "folder": OpenFolder(w.Value); break;
+                case "toggle":
+                    if (w.Value == "widescreen") cfg["aspect"] = cfg["aspect"] == "4:3" ? "16:9" : "4:3";
+                    else cfg[w.Value] = cfg[w.Value] == "1" ? "0" : "1";
+                    SaveSettings(); break;
+                case "folder": if (w.Value == "ra") AchievementsDialog(); else OpenFolder(w.Value); break;
                 case "disc": ChooseDisc(); break;
                 case "compile": Compile(); break;
                 case "play": Play(); break;
@@ -208,6 +210,57 @@ namespace RecompfulJoe
                 Process.Start("explorer.exe", "\"" + p + "\"");
             }
             catch (Exception) { }
+        }
+
+
+        // RetroAchievements: sign in or out (runs the game exe's --ra-login / --ra-logout; the password goes through stdin, is never stored here)
+        void AchievementsDialog()
+        {
+            using (Form f = new Form())
+            {
+                f.Text = "RetroAchievements"; f.FormBorderStyle = FormBorderStyle.FixedDialog; f.StartPosition = FormStartPosition.CenterParent;
+                f.MaximizeBox = false; f.MinimizeBox = false; f.ClientSize = new Size(360, 250);
+                Label info = new Label { Left = 14, Top = 10, Width = 332, Height = 52, Text = "Casual achievements on retroachievements.org. Sign in with your account (no hardcore mode). Your password is only sent to retroachievements.org; the game keeps a token, not the password." };
+                Label lu = new Label { Left = 14, Top = 72, Width = 80, Text = "Username" };
+                TextBox tu = new TextBox { Left = 100, Top = 69, Width = 246 };
+                Label lp = new Label { Left = 14, Top = 102, Width = 80, Text = "Password" };
+                TextBox tp = new TextBox { Left = 100, Top = 99, Width = 246, UseSystemPasswordChar = true };
+                CheckBox en = new CheckBox { Left = 14, Top = 132, Width = 332, Text = "Turn achievements on when playing", Checked = cfg["retroachievements"] == "1" };
+                Label msg = new Label { Left = 14, Top = 158, Width = 332, Height = 32, Text = "" };
+                Button bi = new Button { Left = 14, Top = 200, Width = 100, Height = 28, Text = "Sign in" };
+                Button bo = new Button { Left = 124, Top = 200, Width = 100, Height = 28, Text = "Sign out" };
+                Button bc = new Button { Left = 246, Top = 200, Width = 100, Height = 28, Text = "Close", DialogResult = DialogResult.OK };
+                bi.Click += delegate
+                {
+                    if (tu.Text.Length == 0 || tp.Text.Length == 0) { msg.Text = "Enter your username and password."; return; }
+                    msg.Text = "Signing in..."; f.Refresh();
+                    string result = "";
+                    try
+                    {
+                        ProcessStartInfo psi = new ProcessStartInfo(exe, "--ra-login --data " + Q(dataDir));
+                        psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.WorkingDirectory = inst;
+                        psi.RedirectStandardInput = true; psi.RedirectStandardOutput = true;
+                        Process p = Process.Start(psi);
+                        p.StandardInput.WriteLine(tu.Text); p.StandardInput.WriteLine(tp.Text); p.StandardInput.Close();
+                        string o = p.StandardOutput.ReadToEnd();
+                        p.WaitForExit(30000);
+                        foreach (string ln in o.Split('\n')) if (ln.StartsWith("ra-login:")) result = ln.Trim();
+                    }
+                    catch (Exception ex) { result = "ra-login: failed: " + ex.Message; }
+                    tp.Text = "";
+                    if (result == "ra-login: ok") { msg.Text = "Signed in as " + tu.Text + "."; en.Checked = true; }
+                    else msg.Text = result.Length > 0 ? result.Substring(9).Trim() : "No answer.";
+                };
+                bo.Click += delegate
+                {
+                    try { Process p = Process.Start(new ProcessStartInfo(exe, "--ra-logout --data " + Q(dataDir)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = inst }); p.WaitForExit(10000); msg.Text = "Signed out."; en.Checked = false; }
+                    catch (Exception ex) { msg.Text = ex.Message; }
+                };
+                f.Controls.AddRange(new Control[] { info, lu, tu, lp, tp, en, msg, bi, bo, bc });
+                f.AcceptButton = bi; f.CancelButton = bc;
+                f.ShowDialog(this);
+                cfg["retroachievements"] = en.Checked ? "1" : "0"; SaveSettings();
+            }
         }
 
         void ChooseDisc()
@@ -657,8 +710,8 @@ namespace RecompfulJoe
             PointF[] pn = { new PointF(470, 12), new PointF(874, 6), new PointF(866, 470), new PointF(462, 476) };
             using (Brush b = new SolidBrush(Color.FromArgb(232, 10, 10, 14))) g.FillPolygon(b, pn);
             using (Pen p = new Pen(Yellow, 3)) { p.LineJoin = LineJoin.Round; g.DrawPolygon(p, pn); }
-            string[] heads = { "GAME DISC", "RESOLUTION", "ASPECT RATIO", "INPUT", "FACE BUTTONS", "BUTTON ICONS", "OPTIONS", "OPEN FOLDERS" };
-            float[] hy = { 22, 76, 130, 184, 238, 292, 346, 400 };
+            string[] heads = { "GAME DISC", "RESOLUTION", "INPUT", "FACE BUTTONS", "BUTTON ICONS", "OPTIONS", "OPEN FOLDERS" };
+            float[] hy = { 22, 76, 130, 184, 238, 292, 346 };
             using (Brush b = new SolidBrush(Yellow))
                 for (int i = 0; i < heads.Length; i++) g.DrawString(heads[i], F("Impact", 16, FontStyle.Regular), b, 488, hy[i]);
             foreach (Widget w in widgets) DrawWidget(g, w, t);

@@ -1,3 +1,10 @@
 # Viewtiful Joe: the functions vj/vj.cpp replaces, on top of
 # wiikit/runtime/hooks.txt.
 vj_write_console       # the GCC C library's console output, (buf, len): printf, OSReport
+CARDMountAsync
+CARDCheckExAsync
+CARDCreateAsync
+CARDWriteAsync
+CARDFreeBlocks
+__CARDMountCallback
+CARDProbeEx

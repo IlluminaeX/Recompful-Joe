@@ -21,4 +21,5 @@ Credits
   decomp-toolkit authors (encounter and contributors) - dtk.
   The SDL project - SDL3. The LLVM and mingw-w64 projects - the compiler that builds the game on your PC.
   The Python Software Foundation - the bundled Python. The Dolphin team - the system font files.
+  RetroAchievements (retroachievements.org) - the achievement service, and the rcheevos library and rl-achievements SDK used to talk to it (MIT).
   Capcom / Clover Studio - Viewtiful Joe, which you must own (a GameCube disc image) to play this.

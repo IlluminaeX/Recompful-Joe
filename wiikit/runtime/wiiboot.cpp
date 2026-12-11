@@ -34,6 +34,7 @@
 #include "mem.h"
 #include "rt.h"
 #include "video.h"
+#include "achieve.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -46,6 +47,8 @@
 #include <thread>
 
 #ifdef WIIKIT_APP_MAIN
+std::string g_app_version = "dev";
+
 int wiiboot_main(int argc, char** argv) {   // the port's own main (vj.cpp) handles the modes and calls this
 #else
 int main(int argc, char** argv) {
@@ -86,11 +89,13 @@ int main(int argc, char** argv) {
             else if (k == "button_icons") ini_args.insert(ini_args.end(), {"--button-icons", lower(v)});
             else if (k == "face") ini_args.insert(ini_args.end(), {"--face", lower(v)});
             else if (k == "vsync" && v == "1") ini_args.push_back("--vsync");
+            else if (k == "interpolation" && v == "0") ini_args.push_back("--no-interp");
             else if (k == "fps_cap" && v != "0" && lower(v) != "off") ini_args.insert(ini_args.end(), {"--fps-cap", v});
             else if (k == "aniso" && v != "1" && v != "0") ini_args.insert(ini_args.end(), {"--aniso", v});
             else if (k == "fullscreen" && v == "0") windowed = true;
             else if (k == "audio" && v == "0") ini_args.push_back("--no-audio");
             else if (k == "card" && v == "0") ini_args.push_back("--no-card");
+            else if (k == "retroachievements" && v == "1") ini_args.push_back("--ra");
         }
     }
     if (!windowed) ini_args.push_back("--fullscreen");
@@ -114,7 +119,11 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--no-card")) card_path.clear();
         else if ((!std::strcmp(argv[i], "--ini") || !std::strcmp(argv[i], "--module")) && i + 1 < argc) ++i;
         else if (!std::strcmp(argv[i], "--button-icons") && i + 1 < argc) vo.button_icons = argv[++i];
+        else if (!std::strcmp(argv[i], "--ra")) vo.retro_ach = true;
         else if (!std::strcmp(argv[i], "--vsync")) vo.vsync = 1;
+        else if (!std::strcmp(argv[i], "--interp")) vo.interp = true;
+        else if (!std::strcmp(argv[i], "--no-interp")) vo.interp = false;
+        else if (!std::strcmp(argv[i], "--stretch")) vo.wide_fix = false;   // 16:9 by stretching the 4:3 picture (for comparing)
         else if (!std::strcmp(argv[i], "--fps-cap") && i + 1 < argc) vo.fps_cap = std::max(0, std::atoi(argv[++i]));
         else if (!std::strcmp(argv[i], "--aniso") && i + 1 < argc) vo.aniso = std::clamp(std::atoi(argv[++i]), 1, 16);
         else if (!std::strcmp(argv[i], "--face") && i + 1 < argc) vo.face = !std::strcmp(argv[++i], "label") ? 1 : 0;
@@ -177,8 +186,11 @@ int main(int argc, char** argv) {
     vo.shader_list = root + "/../cache/shaderlist.txt";
     const bool gamecube = disc_open(root.c_str()) && disc_is_gamecube();
     if (!gamecube) vo.widescreen = sysconf_prepare(nand.c_str(), so);
+    else vo.widescreen = so.aspect != 0;   // a GameCube game has no SYSCONF: --aspect / the ini say (16:9 unless 4:3)
     uint32_t entry = boot_disc(root.c_str(), g_sysconf_eurgb60);
     video_configure(vo);
+    achieve_init(root + "/..", root + "/../ra.hash", g_app_version);   // RecompLauncher achievements (does nothing outside it)
+    if (vo.retro_ach) achieve_ra_enable();
     gx_init();
     hw_init();
     if (gamecube && !card_path.empty()) {
