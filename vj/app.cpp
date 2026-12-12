@@ -19,7 +19,7 @@
 int wiiboot_main(int argc, char** argv);
 #include "achieve.h"
 
-#define RECOMPFUL_VERSION "1.2"
+#define RECOMPFUL_VERSION "1.3"
 
 namespace {
 
@@ -277,7 +277,7 @@ int main(int, char**) {
             char head[256] = {};
             size_t n = fread(head, 1, sizeof head - 1, kf);
             fclose(kf);
-            if (!strstr(std::string(head, n).c_str(), "keys-version: 2"))
+            if (!strstr(std::string(head, n).c_str(), "keys-version: 3"))
                 MoveFileExW(kp.c_str(), (data + L"\\keys.old.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
         }
     }

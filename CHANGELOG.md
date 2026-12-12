@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3
+
+- After an update the launcher says so ("Update installed. Press RECOMPILE once to finish") instead of the first-run text: an older build stays on disk and no uninstall is needed.
+- Launcher text follows the Language row live (English, French, German, Spanish, Italian).
+- Keyboard: Enter / Keypad Enter now jump and confirm like Space; Esc is Start (pause, skip cutscene). The default `keys.txt` is version 3 (an older one is kept as `keys.old.txt`).
+- Holding Start for 0.6 s also presses Z, so the opening film (which skips with Z but shows no prompt) can be skipped with Start.
+- Fixed the cutscene-skip detection timer starting in an overflowing state (Start could stay Z / not skip).
+- European disc (GVJP08) supported by the same port: pick a US or a European disc image, the launcher and setup recognise it and build for it (switching disc rebuilds automatically). Languages (English, French, German, Italian, Spanish) are chosen in the game, as on the console; the button-prompt replacement also covers the French/German/Italian/Spanish "skip" and tutorial text images.
+- Launcher: new calmer look (red, blue and ink instead of yellow), a Language row, window buttons without gaps, title flush left, and the version shown is now taken from the game version (it said 1.0.0).
+- European disc: the game follows the console language, which is English unless set: ini `language = en|fr|de|es|it|nl` (or `--language es`) picks it; both launchers have a Language setting (only the European disc has more than English).
+- Fixed (European disc): green flashes and a coloured line at the bottom of the picture at start-up (the "Licensed by Nintendo" and memory card screens, intro movies).
+- European disc: the game's own "60Hz mode?" question is answered Yes at start so it runs at its intended speed instead of 50 Hz (ini `pal60 = 0` or `--no-pal60` keeps 50 Hz).
+- Fixed: updating from an older version kept the old compiled game (`recompful.dll`) when the runtime files it was checked against had not changed, so new game fixes did not apply until a full reinstall. The check now covers every input of the compiled game (hooks, glue code, setup scripts), so an update rebuilds it by itself (about a minute, no disc extraction).
+- Fixed: stutter with frame interpolation while the game itself alternates between 60 and 30 fps (the blend freezed or jumped). Interpolation now shows those pictures as they are until the frame gaps are even again.
+- Resolution "Auto" stops at 2x on integrated Intel graphics (HD/UHD/Iris/Xe/Arc 130T-140V), which could not keep up at 3x (slow game, stuttering sound). Pick a higher resolution in the F1 menu if you want it.
+- RecompLauncher: the "Aspect ratio" setting is now "Widescreen" (On 16:9 / Off 4:3).
+
 ## 1.2
 
 - Frame interpolation (F1 > Frame interpolation = Auto, ini `interpolation = auto|0`, `--no-interp`): whenever the picture is shown faster than 60 fps (Frame limit above 60, or VSync on a screen above 60 Hz) in-between frames made from the motion between the game's frames are shown, so 120/144/180 Hz screens get smooth motion; at 60 or less it is off. The game itself still runs at 60; the cost is about one frame (17 ms) of delay. Experimental: fast or new things on screen can show small artifacts. The fps counter no longer reads thousands with VSync on.

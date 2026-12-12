@@ -1,0 +1,13 @@
+addr	name	evidence (found by matching the US functions' code in the European DOL; same functions as names-manual.tsv)
+80003100	__start	the DOL's entry point
+800E1CB0	main	__start's last call, given argc/argv in r3/r4, followed by b exit
+801BA16C	exit	__start branches here after main returns
+801BF870	PPCHalt	sync, then an endless nop / li r3,0 / nop loop
+801BFBF8	OSInit	called by __start; Dolphin signature agrees
+801C1944	OSSaveContext	stmw r13 and every GQR into the context, li r3,0; Dolphin signature agrees
+801C19C4	OSLoadContext	follows OSSaveContext: lmw from the context, then rfi
+801C3C00	RealMode	clrlwi; mtsrr0; mfmsr; rlwinm; mtsrr1; rfi
+801C50F4	__OSThreadInit	writes the 0xDEADBABE stack magic; OSInit is its only caller
+801C57A4	OSCreateThread	writes the 0xDEADBABE stack magic; called from the game's code
+801F78B4	vj_write_console	the console output, (buf, len) -> len: the only caller of both InitializeUART and WriteUARTN (signatures). Not MSL's __write_console (handle, buf, &count, ref): this game's C library is GCC's (SN ProDG), so wiikit's hook of that name must not land here
+801F7910	vj_write	write(fd, buf, len): fds 1-2 to vj_write_console, fd 0 is -1, others to the file writer

@@ -407,6 +407,7 @@ std::string uart_line;
 
 void sram_init() {
     std::memset(sram, 0, sizeof sram);
+    sram[0x12] = (uint8_t)g_gc_language;             // OSGetLanguage reads this (multi-language discs choose their text by it)
     sram[0x13] = 0x2C;                               // flags as Dolphin's default: sound stereo, etc.
     uint16_t sum = 0, inv = 0;
     for (int i = 0x0C; i < 0x14; i += 2) {

@@ -35,7 +35,7 @@ Copy-Item "$P\wiikit\runtime\ppc.h", "$P\wiikit\runtime\hooks.txt" "$D\wiikit\ru
 Copy-Item "$P\wiikit\LICENSE" "$D\wiikit"
 
 # our scripts and data
-foreach ($f in 'setup.py', 'build_module.py', 'module.cpp', 'sigmatch.py', 'names.py', 'names-manual.tsv', 'vj-hooks.txt') { Copy-Item "$P\vj\$f" "$D\vj" }
+foreach ($f in 'setup.py', 'build_module.py', 'module.cpp', 'sigmatch.py', 'names.py', 'names-manual.tsv', 'names-manual-eu.tsv', 'vj-hooks.txt') { Copy-Item "$P\vj\$f" "$D\vj" }
 Copy-Item "$P\vj\buttons" "$D\buttons" -Recurse   # CC0 controller glyphs for the button prompts
 New-Item -ItemType Directory "$D\tools\dolphin-sys" -Force | Out-Null
 Copy-Item "$P\tools\dolphin-sys\*" "$D\tools\dolphin-sys" -Recurse

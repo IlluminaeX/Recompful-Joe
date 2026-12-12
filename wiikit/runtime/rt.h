@@ -55,6 +55,8 @@ std::string guest_cstr(uint32_t addr, size_t max = 256);
 // controllers and the memory cards at their registers, and a 162 MHz bus
 // (the Wii's is 243 MHz). The time base counts at a quarter of the bus.
 extern bool g_gamecube;
+extern bool g_disc_pal;
+extern int g_gc_language;
 extern uint32_t g_bus_mhz;                        // 243 on the Wii, 162 on the GameCube
 static inline uint64_t tb_hz() { return (uint64_t)g_bus_mhz * 250000; }
 

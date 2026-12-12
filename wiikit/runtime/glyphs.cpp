@@ -30,11 +30,42 @@ const ZLine zlines[] = {
     {0x76EA96385CDF3A97ull, 3, 69, 45, 67, 72, 76, 5, 372, 397, 22, 45},
     {0x934A539CA47A51DEull, 173, 261, 22, 44, 267, 431, 6, 0, -1, 0, 0},
     {0xFCC9C1CBDB4667CFull, 320, 414, 22, 44, 417, 421, 5, 0, -1, 0, 0},
+    // European disc (GVJP08): the same lines in French, German, Italian, Spanish (core00/04 = first, then core06, core07, core08, st801 = Devil Trigger)
+    {0x1C465C21556062C2ull, 289, 368, 22, 44, 372, 379, 3, 0, -1, 0, 0},
+    {0xAAC06E1CF832620Cull, 210, 293, 44, 67, 296, 303, 3, 0, -1, 0, 0},
+    {0xBAFF4547443A0203ull, 186, 272, 44, 67, 275, 282, 3, 0, -1, 0, 0},
+    {0xC3CAC84F5793EB6Eull, 304, 375, 44, 67, 379, 386, 3, 0, -1, 0, 0},
+    {0x5D75BF4699A51D77ull, 289, 368, 22, 44, 371, 374, 3, 0, -1, 0, 0},
+    {0xE6C48AEDB2B8A2C6ull, 56, 143, 44, 67, 145, 148, 3, 0, -1, 0, 0},
+    {0xDC102306745953C8ull, 326, 412, 22, 44, 415, 422, 3, 0, -1, 0, 0},
+    {0x08B5FD46216C5679ull, 234, 306, 22, 44, 308, 311, 3, 0, -1, 0, 0},
+    {0x5A393623062DA03Dull, 94, 173, 44, 67, 176, 184, 3, 0, -1, 0, 0},
+    {0xDC4D96882B70EE76ull, 65, 152, 22, 44, 155, 427, 3, 0, -1, 0, 0},
+    {0x9E3A751ACAFB6B02ull, 333, 419, 22, 44, 422, 430, 3, 0, -1, 0, 0},
+    {0xD011B28E2D77F561ull, 45, 117, 44, 67, 120, 128, 3, 0, -1, 0, 0},
+    {0x6E63319A7F93EF7Bull, 94, 173, 44, 67, 176, 179, 3, 0, -1, 0, 0},
+    {0x038149BF13E6CB0Eull, 3, 90, 44, 67, 93, 100, 3, 0, -1, 0, 0},
+    {0xF03D891E5F8707D4ull, 334, 417, 22, 44, 421, 428, 3, 0, -1, 0, 0},
+    {0xA7BBC8C91D4D9AACull, 344, 414, 22, 44, 418, 425, 3, 0, -1, 0, 0},
+    {0x7AFB82EC1EB47DA1ull, 4, 83, 44, 67, 91, 297, 7, 0, -1, 0, 0},
+    {0xCD3E3CF2FB479CD8ull, 250, 337, 22, 44, 340, 398, 3, 0, -1, 0, 0},
+    {0x91F4C746EC52F381ull, 330, 415, 22, 44, 416, 415, 0, 0, -1, 0, 0},
+    {0x28CC730D44F427F0ull, 219, 290, 22, 44, 294, 387, 3, 0, -1, 0, 0},
 };
 const ZLine* zline_of(uint64_t k) { for (auto& z : zlines) if (z.key == k) return &z; return nullptr; }
 // the Z lines that are the cutscene skip prompt ("When you've had enough, press ..."): Start skips them. The other one is the Devil Trigger tutorial.
-bool is_skip(uint64_t k) { return k != 0x934A539CA47A51DEull; }
-std::atomic<int64_t> skip_seen{INT64_MIN};   // when one of them was last drawn (ms)
+bool is_skip(uint64_t k) {
+    switch (k) {
+        case 0x934A539CA47A51DEull:                                                  // English
+        case 0x7AFB82EC1EB47DA1ull:
+        case 0xCD3E3CF2FB479CD8ull:
+        case 0x91F4C746EC52F381ull:
+        case 0x28CC730D44F427F0ull:
+            return false;
+    }
+    return true;
+}
+std::atomic<int64_t> skip_seen{-1000000};   // when one of them was last drawn (ms)
 int64_t now_ms() { return (int64_t)SDL_GetTicksNS() / 1000000; }
 
 std::string mode_ = "auto";
@@ -142,7 +173,7 @@ void apply_z(const ZLine& z, int fam, int w, int h, uint8_t* rgba) {
         std::vector<uint8_t> px(rgba, rgba + (size_t)w * h * 4);
         const Img* g = load(find_file(fam, gid));
         if (!g) { composed[tag] = {}; return; }
-        uint8_t bg[4]; std::memcpy(bg, rgba + (2 * (size_t)w + 2) * 4, 4);
+        uint8_t bg[4]; std::memcpy(bg, rgba + ((size_t)(h - 2) * w + 1) * 4, 4);   // the plain background (the top left can hold a letter)
         auto fill = [&](int x0, int x1, int y0, int y1) {
             for (int y = std::max(0, y0); y < std::min(h, y1); ++y)
                 for (int x = std::max(0, x0); x <= std::min(w - 1, x1); ++x) std::memcpy(&px[((size_t)y * w + x) * 4], bg, 4);

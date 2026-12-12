@@ -2,7 +2,7 @@
 
 **Runtime/game split.** `Recompful Joe.exe` (runtime, exports its services) loads `recompful.dll` (generated PowerPC→C++ code) with LoadLibrary. The DLL is built on the player's PC by `vj/setup.py` from their own disc, so the download holds no game code. The import library records the exe's file name: rename the exe and the module must be rebuilt.
 
-**First run.** Launcher → `--prepare`: dtk extracts the disc to `data/orig`, the game ID is checked (`GVJE08`), `main.dol` is recompiled with SDK-signature and manual names, then compiled in parallel with the bundled clang and linked with lld. A stamp (hash of import lib + header) forces a rebuild after runtime updates.
+**First run.** Launcher → `--prepare`: dtk extracts the disc to `data/orig`, the game ID is checked (`GVJE08` US or `GVJP08` Europe), `main.dol` is recompiled with SDK-signature and manual names, then compiled in parallel with the bundled clang and linked with lld. A stamp (hash of import lib + header) forces a rebuild after runtime updates.
 
 **Data folder.** Everything generated lives in `<exe dir>/data` (or `RECOMPLAUNCHER_DATA`): `orig`, `recompful.dll`, `recompful.ini`, `keys.txt`, `saves`, `cache`, `setup.log`, `run.log`.
 

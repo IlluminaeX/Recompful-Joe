@@ -1,6 +1,6 @@
 # Recompful Joe
 
-A PC port of the GameCube game **Viewtiful Joe (US, GVJE08)**, built from **your own disc** on your own PC.
+A PC port of the GameCube game **Viewtiful Joe (US GVJE08 or Europe GVJP08)**, built from **your own disc** on your own PC.
 Nothing from the game is in this download: no game files and no recompiled game code.
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
@@ -9,7 +9,7 @@ Nothing from the game is in this download: no game files and no recompiled game 
 - **Windows 10 or 11, 64-bit only.**
 - A GPU with OpenGL 4.5.
 - About 1.5 GB free disk space and a minute or two for the one-time build.
-- Your own Viewtiful Joe (US) disc image: `.iso`, `.rvz`, `.gcm`, `.wia`, `.ciso` or `.gcz`.
+- Your own Viewtiful Joe disc image (US or Europe): `.iso`, `.rvz`, `.gcm`, `.wia`, `.ciso` or `.gcz`.
 
 ## First run
 1. Start **Recompful Joe Launcher.exe**.

@@ -29,8 +29,11 @@ namespace RecompfulJoe
     class MainForm : Form
     {
         const int LW = 900, LH = 480;                 // the logical canvas between the film strips
-        const string Version = "1.0.0";
-        static readonly Color Yellow = Color.FromArgb(255, 212, 0), Red = Color.FromArgb(232, 17, 45);
+        static readonly string Version = BuildInfo.Version;
+        // palette: Joe's suit red, a cool cyan for headings, dark ink panels (kept low-contrast so it is easy on the eyes)
+        static readonly Color Red = Color.FromArgb(226, 30, 58), RedHi = Color.FromArgb(250, 76, 100);
+        static readonly Color Cyan = Color.FromArgb(104, 200, 240), Blue = Color.FromArgb(34, 104, 168), BlueHi = Color.FromArgb(50, 130, 200);
+        static readonly Color Slate = Color.FromArgb(34, 36, 50), SlateHi = Color.FromArgb(54, 58, 80), Edge = Color.FromArgb(92, 98, 126), Soft = Color.FromArgb(228, 231, 242);
 
         // paths and settings
         string inst, dataDir, exe;
@@ -85,6 +88,65 @@ namespace RecompfulJoe
             DoLayout();
         }
 
+        // ---------- the launcher's own language (follows the Language row; English is the key) ----------
+        static readonly Dictionary<string, string[]> Tr = new Dictionary<string, string[]> {
+            { "GAME DISC", new[] { "DISQUE DE JEU", "SPIELDISC", "DISCO DEL JUEGO", "DISCO DI GIOCO" } },
+            { "RESOLUTION", new[] { "RÉSOLUTION", "AUFLÖSUNG", "RESOLUCIÓN", "RISOLUZIONE" } },
+            { "INPUT", new[] { "COMMANDES", "EINGABE", "CONTROL", "CONTROLLI" } },
+            { "FACE BUTTONS", new[] { "BOUTONS", "TASTEN", "BOTONES", "PULSANTI" } },
+            { "BUTTON ICONS", new[] { "ICÔNES", "SYMBOLE", "ICONOS", "ICONE" } },
+            { "LANGUAGE (EU DISC)", new[] { "LANGUE (DISQUE EU)", "SPRACHE (EU-DISC)", "IDIOMA (DISCO EU)", "LINGUA (DISCO EU)" } },
+            { "OPTIONS", new[] { "OPTIONS", "OPTIONEN", "OPCIONES", "OPZIONI" } },
+            { "OPEN FOLDERS", new[] { "OUVRIR", "ORDNER ÖFFNEN", "ABRIR CARPETAS", "APRI CARTELLE" } },
+            { "GAMEPAD", new[] { "MANETTE", "GAMEPAD", "MANDO", "GAMEPAD" } },
+            { "KEYBOARD", new[] { "CLAVIER", "TASTATUR", "TECLADO", "TASTIERA" } },
+            { "LABEL: CROSS = JUMP", new[] { "NOM : CROIX = SAUT", "NAME: X = SPRUNG", "NOMBRE: X = SALTO", "NOME: X = SALTO" } },
+            { "POSITION", new[] { "POSITION", "POSITION", "POSICIÓN", "POSIZIONE" } },
+            { "FULLSCREEN", new[] { "PLEIN ÉCRAN", "VOLLBILD", "PANTALLA COMPLETA", "SCHERMO INTERO" } },
+            { "WIDESCREEN", new[] { "16:9", "BREITBILD", "PANORÁMICO", "PANORAMICO" } },
+            { "SAVES", new[] { "PARTIES", "SPEICHER", "PARTIDAS", "SALVATAGGI" } },
+            { "GAME FILES", new[] { "FICHIERS", "SPIELDATEN", "ARCHIVOS", "FILE" } },
+            { "LOG", new[] { "JOURNAL", "LOG", "LOG", "LOG" } },
+            { "RA SIGN-IN", new[] { "RA LOGIN", "RA LOGIN", "RA ENTRAR", "RA ACCEDI" } },
+            { "COMPILE GAME", new[] { "COMPILER LE JEU", "SPIEL KOMPILIEREN", "COMPILAR JUEGO", "COMPILA GIOCO" } },
+            { "RECOMPILE", new[] { "RECOMPILER", "NEU KOMPILIEREN", "RECOMPILAR", "RICOMPILA" } },
+            { "COMPILING...", new[] { "COMPILATION...", "KOMPILIERE...", "COMPILANDO...", "COMPILAZIONE..." } },
+            { "PLAY", new[] { "JOUER", "SPIELEN", "JUGAR", "GIOCA" } },
+            { "DISC READY (CLICK TO CHANGE)", new[] { "DISQUE PRÊT (CLIQUER POUR CHANGER)", "DISC BEREIT (KLICKEN ZUM ÄNDERN)", "DISCO LISTO (CLIC PARA CAMBIAR)", "DISCO PRONTO (CLICCA PER CAMBIARE)" } },
+            { "CLICK TO CHOOSE YOUR DISC (.ISO / .RVZ)", new[] { "CHOISIR LE DISQUE (.ISO / .RVZ)", "DISC AUSWÄHLEN (.ISO / .RVZ)", "ELEGIR DISCO (.ISO / .RVZ)", "SCEGLI IL DISCO (.ISO / .RVZ)" } },
+            { "Game compiled. Press PLAY.", new[] { "Jeu compilé. Appuyez sur JOUER.", "Spiel kompiliert. Drücke SPIELEN.", "Juego compilado. Pulsa JUGAR.", "Gioco compilato. Premi GIOCA." } },
+            { "Step 1: choose your disc. Step 2: COMPILE GAME.", new[] { "1. Choisissez le disque. 2. COMPILER LE JEU.", "1. Disc wählen. 2. SPIEL KOMPILIEREN.", "1. Elige el disco. 2. COMPILAR JUEGO.", "1. Scegli il disco. 2. COMPILA GIOCO." } },
+            { "Compiling the game for your PC (about a minute)", new[] { "Compilation du jeu pour votre PC (environ 1 min)", "Spiel wird für deinen PC kompiliert (ca. 1 Min.)", "Compilando el juego para tu PC (aprox. 1 min)", "Compilazione del gioco per il tuo PC (circa 1 min)" } },
+            { "Update installed. Press RECOMPILE once to finish (about a minute).", new[] { "Mise à jour installée. Appuyez une fois sur RECOMPILER (environ 1 min).", "Update installiert. Drücke einmal NEU KOMPILIEREN (ca. 1 Min.).", "Actualización instalada. Pulsa RECOMPILAR una vez (aprox. 1 min).", "Aggiornamento installato. Premi RICOMPILA una volta (circa 1 min)." } },
+            { "Disc changed. Press RECOMPILE to rebuild from it.", new[] { "Disque changé. Appuyez sur RECOMPILER.", "Disc geändert. Drücke NEU KOMPILIEREN.", "Disco cambiado. Pulsa RECOMPILAR.", "Disco cambiato. Premi RICOMPILA." } },
+            { "Disc chosen. Press COMPILE GAME.", new[] { "Disque choisi. Appuyez sur COMPILER LE JEU.", "Disc gewählt. Drücke SPIEL KOMPILIEREN.", "Disco elegido. Pulsa COMPILAR JUEGO.", "Disco scelto. Premi COMPILA GIOCO." } },
+            { "Starting...", new[] { "Démarrage...", "Starte...", "Iniciando...", "Avvio..." } },
+            { "Setup failed.", new[] { "Échec de la préparation.", "Einrichtung fehlgeschlagen.", "La preparación falló.", "Preparazione non riuscita." } },
+            { "The game closed with an error.", new[] { "Le jeu s'est fermé sur une erreur.", "Das Spiel wurde mit einem Fehler beendet.", "El juego se cerró con un error.", "Il gioco si è chiuso con un errore." } },
+            { "Recompful Joe.exe is missing next to the launcher.", new[] { "Recompful Joe.exe est absent à côté du lanceur.", "Recompful Joe.exe fehlt neben dem Launcher.", "Falta Recompful Joe.exe junto al lanzador.", "Recompful Joe.exe manca accanto al launcher." } },
+            { "Choose your game disc first (the .iso, .rvz, ... file).", new[] { "Choisissez d'abord votre disque de jeu (fichier .iso, .rvz, ...).", "Wähle zuerst dein Spiel-Disc-Abbild (.iso, .rvz, ...).", "Elige primero el disco del juego (el archivo .iso, .rvz, ...).", "Scegli prima il disco di gioco (il file .iso, .rvz, ...)." } },
+            { "Rebuild the game from your disc? This takes about a minute.", new[] { "Reconstruire le jeu depuis votre disque ? Cela prend environ une minute.", "Das Spiel von deiner Disc neu erstellen? Das dauert etwa eine Minute.", "¿Reconstruir el juego desde tu disco? Tarda aproximadamente un minuto.", "Ricostruire il gioco dal tuo disco? Richiede circa un minuto." } },
+            { "Choose your Viewtiful Joe (US or Europe) GameCube disc image", new[] { "Choisissez votre image disque GameCube de Viewtiful Joe (US ou Europe)", "Wähle dein Viewtiful-Joe-GameCube-Disc-Abbild (US oder Europa)", "Elige tu imagen de disco de Viewtiful Joe (EE. UU. o Europa) de GameCube", "Scegli l'immagine disco GameCube di Viewtiful Joe (USA o Europa)" } },
+            { "Casual achievements on retroachievements.org. Sign in with your account (no hardcore mode). Your password is only sent to retroachievements.org; the game keeps a token, not the password.", new[] { "Succès en mode normal sur retroachievements.org. Connectez-vous avec votre compte (pas de mode hardcore). Votre mot de passe n'est envoyé qu'à retroachievements.org ; le jeu garde un jeton, pas le mot de passe.", "Normale Erfolge auf retroachievements.org. Melde dich mit deinem Konto an (kein Hardcore-Modus). Dein Passwort wird nur an retroachievements.org gesendet; das Spiel speichert ein Token, nicht das Passwort.", "Logros casuales en retroachievements.org. Inicia sesión con tu cuenta (sin modo hardcore). Tu contraseña solo se envía a retroachievements.org; el juego guarda un token, no la contraseña.", "Obiettivi in modalità normale su retroachievements.org. Accedi con il tuo account (niente modalità hardcore). La password viene inviata solo a retroachievements.org; il gioco conserva un token, non la password." } },
+            { "Username", new[] { "Identifiant", "Benutzer", "Usuario", "Utente" } },
+            { "Password", new[] { "Mot de passe", "Passwort", "Contraseña", "Password" } },
+            { "Turn achievements on when playing", new[] { "Activer les succès en jouant", "Erfolge beim Spielen aktivieren", "Activar logros al jugar", "Attiva gli obiettivi durante il gioco" } },
+            { "Sign in", new[] { "Connexion", "Anmelden", "Iniciar sesión", "Accedi" } },
+            { "Sign out", new[] { "Déconnexion", "Abmelden", "Cerrar sesión", "Esci" } },
+            { "Close", new[] { "Fermer", "Schließen", "Cerrar", "Chiudi" } },
+            { "Enter your username and password.", new[] { "Saisissez votre identifiant et mot de passe.", "Gib Benutzername und Passwort ein.", "Escribe tu usuario y contraseña.", "Inserisci utente e password." } },
+            { "Signing in...", new[] { "Connexion...", "Anmeldung...", "Iniciando sesión...", "Accesso..." } },
+            { "Signed in as ", new[] { "Connecté en tant que ", "Angemeldet als ", "Sesión iniciada como ", "Accesso eseguito come " } },
+            { "Signed out.", new[] { "Déconnecté.", "Abgemeldet.", "Sesión cerrada.", "Disconnesso." } },
+            { "No answer.", new[] { "Pas de réponse.", "Keine Antwort.", "Sin respuesta.", "Nessuna risposta." } }
+        };
+        string T(string en)
+        {
+            int i = cfg["language"] == "fr" ? 0 : cfg["language"] == "de" ? 1 : cfg["language"] == "es" ? 2 : cfg["language"] == "it" ? 3 : -1;
+            string[] v;
+            return i >= 0 && Tr.TryGetValue(en, out v) ? v[i] : en;
+        }
+
         // ---------- settings ----------
         string IniPath { get { return Path.Combine(dataDir, "recompful.ini"); } }
         string DiscCfg { get { return Path.Combine(dataDir, "launcher.cfg"); } }
@@ -92,7 +154,7 @@ namespace RecompfulJoe
         void LoadSettings()
         {
             cfg["scale"] = "auto"; cfg["aspect"] = "16:9"; cfg["input"] = "auto"; cfg["face"] = "label"; cfg["button_icons"] = "auto";
-            cfg["fullscreen"] = "1";
+            cfg["fullscreen"] = "1"; cfg["language"] = "en";
             try
             {
                 if (File.Exists(IniPath))
@@ -108,6 +170,7 @@ namespace RecompfulJoe
             }
             catch (Exception) { }
             if (cfg["face"] != "label" && cfg["face"] != "position") cfg["face"] = "label";
+            if (Array.IndexOf(new[] { "en", "fr", "de", "es", "it" }, cfg["language"]) < 0) cfg["language"] = "en";
             if (Array.IndexOf(new[] { "auto", "xbox", "playstation", "switch", "original" }, cfg["button_icons"]) < 0) cfg["button_icons"] = "auto";
         }
 
@@ -116,7 +179,7 @@ namespace RecompfulJoe
             try
             {
                 Directory.CreateDirectory(dataDir);
-                string[] known = { "scale", "aspect", "input", "face", "button_icons", "fullscreen", "retroachievements" };
+                string[] known = { "scale", "aspect", "input", "face", "button_icons", "fullscreen", "retroachievements", "language" };
                 List<string> lines = new List<string>();
                 HashSet<string> seen = new HashSet<string>();
                 if (File.Exists(IniPath))
@@ -144,18 +207,19 @@ namespace RecompfulJoe
         void Row(string id, string group, Kind kind, string[][] items, float y)
         {
             float x0 = 488, total = 366, gap = 8, w = (total - gap * (items.Length - 1)) / items.Length, x = x0;
-            foreach (string[] it in items) { Add(id, it[0], group, it[1], kind, x, y, w, 30); x += w + gap; }
+            foreach (string[] it in items) { Add(id, it[0], group, it[1], kind, x, y, w, 28); x += w + gap; }
         }
 
         void BuildWidgets()
         {
-            Add("disc", "", null, null, Kind.Button, 488, 44, 366, 34);
-            Row("chip", "scale", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "1X", "1" }, new[] { "2X", "2" }, new[] { "3X", "3" }, new[] { "4X", "4" } }, 98);
-            Row("chip", "input", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "GAMEPAD", "pad" }, new[] { "KEYBOARD", "keyboard" } }, 152);
-            Row("chip", "face", Kind.Chip, new[] { new[] { "LABEL: CROSS = JUMP", "label" }, new[] { "POSITION", "position" } }, 206);
-            Row("chip", "button_icons", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "XBOX", "xbox" }, new[] { "PS", "playstation" }, new[] { "SWITCH", "switch" }, new[] { "GC", "original" } }, 260);
-            Row("toggle", "toggle", Kind.Toggle, new[] { new[] { "FULLSCREEN", "fullscreen" }, new[] { "WIDESCREEN", "widescreen" } }, 314);
-            Row("folder", "folder", Kind.Button, new[] { new[] { "SAVES", "saves" }, new[] { "GAME FILES", "game" }, new[] { "LOG", "log" }, new[] { "ACHIEVEMENTS", "ra" } }, 368);
+            Add("disc", "", null, null, Kind.Button, 488, 36, 366, 30);
+            Row("chip", "scale", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "1X", "1" }, new[] { "2X", "2" }, new[] { "3X", "3" }, new[] { "4X", "4" } }, 92);
+            Row("chip", "input", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "GAMEPAD", "pad" }, new[] { "KEYBOARD", "keyboard" } }, 144);
+            Row("chip", "face", Kind.Chip, new[] { new[] { "LABEL: CROSS = JUMP", "label" }, new[] { "POSITION", "position" } }, 196);
+            Row("chip", "button_icons", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "XBOX", "xbox" }, new[] { "PS", "playstation" }, new[] { "SWITCH", "switch" }, new[] { "GC", "original" } }, 248);
+            Row("chip", "language", Kind.Chip, new[] { new[] { "EN", "en" }, new[] { "FR", "fr" }, new[] { "DE", "de" }, new[] { "ES", "es" }, new[] { "IT", "it" } }, 300);
+            Row("toggle", "toggle", Kind.Toggle, new[] { new[] { "FULLSCREEN", "fullscreen" }, new[] { "WIDESCREEN", "widescreen" } }, 352);
+            Row("folder", "folder", Kind.Button, new[] { new[] { "SAVES", "saves" }, new[] { "GAME FILES", "game" }, new[] { "LOG", "log" }, new[] { "RA SIGN-IN", "ra" } }, 404);
             Add("compile", "COMPILE GAME", null, null, Kind.Big, 44, 338, 396, 50);
             Add("play", "PLAY", null, null, Kind.Big, 44, 398, 396, 64);
         }
@@ -220,20 +284,20 @@ namespace RecompfulJoe
             {
                 f.Text = "RetroAchievements"; f.FormBorderStyle = FormBorderStyle.FixedDialog; f.StartPosition = FormStartPosition.CenterParent;
                 f.MaximizeBox = false; f.MinimizeBox = false; f.ClientSize = new Size(360, 250);
-                Label info = new Label { Left = 14, Top = 10, Width = 332, Height = 52, Text = "Casual achievements on retroachievements.org. Sign in with your account (no hardcore mode). Your password is only sent to retroachievements.org; the game keeps a token, not the password." };
-                Label lu = new Label { Left = 14, Top = 72, Width = 80, Text = "Username" };
+                Label info = new Label { Left = 14, Top = 10, Width = 332, Height = 52, Text = T("Casual achievements on retroachievements.org. Sign in with your account (no hardcore mode). Your password is only sent to retroachievements.org; the game keeps a token, not the password.") };
+                Label lu = new Label { Left = 14, Top = 72, Width = 80, Text = T("Username") };
                 TextBox tu = new TextBox { Left = 100, Top = 69, Width = 246 };
-                Label lp = new Label { Left = 14, Top = 102, Width = 80, Text = "Password" };
+                Label lp = new Label { Left = 14, Top = 102, Width = 80, Text = T("Password") };
                 TextBox tp = new TextBox { Left = 100, Top = 99, Width = 246, UseSystemPasswordChar = true };
-                CheckBox en = new CheckBox { Left = 14, Top = 132, Width = 332, Text = "Turn achievements on when playing", Checked = cfg["retroachievements"] == "1" };
+                CheckBox en = new CheckBox { Left = 14, Top = 132, Width = 332, Text = T("Turn achievements on when playing"), Checked = cfg["retroachievements"] == "1" };
                 Label msg = new Label { Left = 14, Top = 158, Width = 332, Height = 32, Text = "" };
-                Button bi = new Button { Left = 14, Top = 200, Width = 100, Height = 28, Text = "Sign in" };
-                Button bo = new Button { Left = 124, Top = 200, Width = 100, Height = 28, Text = "Sign out" };
-                Button bc = new Button { Left = 246, Top = 200, Width = 100, Height = 28, Text = "Close", DialogResult = DialogResult.OK };
+                Button bi = new Button { Left = 14, Top = 200, Width = 100, Height = 28, Text = T("Sign in") };
+                Button bo = new Button { Left = 124, Top = 200, Width = 100, Height = 28, Text = T("Sign out") };
+                Button bc = new Button { Left = 246, Top = 200, Width = 100, Height = 28, Text = T("Close"), DialogResult = DialogResult.OK };
                 bi.Click += delegate
                 {
-                    if (tu.Text.Length == 0 || tp.Text.Length == 0) { msg.Text = "Enter your username and password."; return; }
-                    msg.Text = "Signing in..."; f.Refresh();
+                    if (tu.Text.Length == 0 || tp.Text.Length == 0) { msg.Text = T("Enter your username and password."); return; }
+                    msg.Text = T("Signing in..."); f.Refresh();
                     string result = "";
                     try
                     {
@@ -248,12 +312,12 @@ namespace RecompfulJoe
                     }
                     catch (Exception ex) { result = "ra-login: failed: " + ex.Message; }
                     tp.Text = "";
-                    if (result == "ra-login: ok") { msg.Text = "Signed in as " + tu.Text + "."; en.Checked = true; }
-                    else msg.Text = result.Length > 0 ? result.Substring(9).Trim() : "No answer.";
+                    if (result == "ra-login: ok") { msg.Text = T("Signed in as ") + tu.Text + "."; en.Checked = true; }
+                    else msg.Text = result.Length > 0 ? result.Substring(9).Trim() : T("No answer.");
                 };
                 bo.Click += delegate
                 {
-                    try { Process p = Process.Start(new ProcessStartInfo(exe, "--ra-logout --data " + Q(dataDir)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = inst }); p.WaitForExit(10000); msg.Text = "Signed out."; en.Checked = false; }
+                    try { Process p = Process.Start(new ProcessStartInfo(exe, "--ra-logout --data " + Q(dataDir)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = inst }); p.WaitForExit(10000); msg.Text = T("Signed out."); en.Checked = false; }
                     catch (Exception ex) { msg.Text = ex.Message; }
                 };
                 f.Controls.AddRange(new Control[] { info, lu, tu, lp, tp, en, msg, bi, bo, bc });
@@ -267,7 +331,7 @@ namespace RecompfulJoe
         {
             using (OpenFileDialog d = new OpenFileDialog())
             {
-                d.Title = "Choose your Viewtiful Joe (US) GameCube disc image";
+                d.Title = T("Choose your Viewtiful Joe (US or Europe) GameCube disc image");
                 d.Filter = "GameCube disc images|*.iso;*.rvz;*.gcm;*.wia;*.ciso;*.gcz|All files|*.*";
                 if (disc.Length > 0 && File.Exists(disc)) d.InitialDirectory = Path.GetDirectoryName(disc);
                 if (d.ShowDialog(this) == DialogResult.OK)
@@ -314,7 +378,8 @@ namespace RecompfulJoe
                     {
                         if (state == St.Busy) return;
                         state = rc == 0 ? St.Ready : St.NeedsSetup;
-                        SetStatus(state == St.Ready ? "Game compiled. Press PLAY." : "Step 1: choose your disc. Step 2: COMPILE GAME.", false);
+                        bool updated = state != St.Ready && Extracted() && File.Exists(Path.Combine(dataDir, "recompful.dll"));   // built by an older version
+                        SetStatus(state == St.Ready ? "Game compiled. Press PLAY." : updated ? "Update installed. Press RECOMPILE once to finish (about a minute)." : "Step 1: choose your disc. Step 2: COMPILE GAME.", false);
                     }));
                 }
                 catch (Exception) { }
@@ -325,8 +390,8 @@ namespace RecompfulJoe
         {
             if (state == St.Busy) return;
             bool redo = state == St.Ready;
-            if (!DiscUsable() && !Extracted()) { MessageBox.Show(this, "Choose your game disc first (the .iso, .rvz, ... file).", "Recompful Joe"); return; }
-            if (redo && MessageBox.Show(this, "Rebuild the game from your disc? This takes about a minute.", "Recompful Joe", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+            if (!DiscUsable() && !Extracted()) { MessageBox.Show(this, T("Choose your game disc first (the .iso, .rvz, ... file)."), "Recompful Joe"); return; }
+            if (redo && MessageBox.Show(this, T("Rebuild the game from your disc? This takes about a minute."), "Recompful Joe", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
             SaveSettings();
             state = St.Busy; progress = 0; SetStatus("Starting...", false);
             string why = null, err = "";
@@ -468,7 +533,7 @@ namespace RecompfulJoe
 
         int CaptionButtonAt(Point p)
         {
-            float bw = 46 * ds;
+            float bw = (int)Math.Round(46 * ds);
             if (p.Y < 0 || p.Y >= bar) return -1;
             float fromRight = ClientSize.Width - p.X;
             if (fromRight < 0 || fromRight > bw * 3) return -1;
@@ -595,13 +660,13 @@ namespace RecompfulJoe
 
         void DrawBackground(Graphics g, int W, int H, float t)
         {
-            g.Clear(Color.FromArgb(20, 0, 6));
+            g.Clear(Color.FromArgb(14, 10, 22));
             float cx = ox + 250 * sc, cy = oy + 230 * sc, R = (float)Math.Sqrt((double)W * W + (double)H * H);
             int n = 36;
             float rot = t * 0.07f;
             g.SmoothingMode = SmoothingMode.HighSpeed;
-            using (Brush a = new SolidBrush(Color.FromArgb(62, 0, 16)))
-            using (Brush b = new SolidBrush(Color.FromArgb(34, 0, 9)))
+            using (Brush a = new SolidBrush(Color.FromArgb(46, 10, 32)))
+            using (Brush b = new SolidBrush(Color.FromArgb(27, 8, 25)))
                 for (int i = 0; i < n; i++)
                 {
                     double a0 = rot + i * 2 * Math.PI / n, a1 = rot + (i + 0.5) * 2 * Math.PI / n;
@@ -616,7 +681,7 @@ namespace RecompfulJoe
                 gp.AddEllipse(cx - 330 * sc * pulse, cy - 230 * sc * pulse, 660 * sc * pulse, 460 * sc * pulse);
                 using (PathGradientBrush pg = new PathGradientBrush(gp))
                 {
-                    pg.CenterColor = Color.FromArgb(150, 255, 60, 40); pg.SurroundColors = new[] { Color.FromArgb(0, 255, 60, 40) };
+                    pg.CenterColor = Color.FromArgb(105, 226, 40, 84); pg.SurroundColors = new[] { Color.FromArgb(0, 226, 40, 84) };
                     g.FillPath(pg, gp);
                 }
             }
@@ -627,7 +692,7 @@ namespace RecompfulJoe
                 using (Graphics tg = Graphics.FromImage(tile))
                 {
                     tg.SmoothingMode = SmoothingMode.AntiAlias;
-                    using (Brush d = new SolidBrush(Color.FromArgb(120, 200, 20, 40)))
+                    using (Brush d = new SolidBrush(Color.FromArgb(64, 200, 40, 90)))
                     { tg.FillEllipse(d, 3, 3, 6, 6); tg.FillEllipse(d, 15, 15, 6, 6); }
                 }
                 dots = new TextureBrush(tile, WrapMode.Tile);
@@ -658,8 +723,8 @@ namespace RecompfulJoe
                 g.ScaleTransform(sc, sc);
                 GraphicsState s0 = g.Save();
                 g.TranslateTransform(36, 56); g.RotateTransform(-5);
-                DrawTitle(g, "RECOMPFUL", 355f, 92f, new PointF(0, 0), Color.FromArgb(255, 226, 0), Color.FromArgb(255, 140, 0));
-                DrawTitle(g, "JOE", 0f, 128f, new PointF(70, 62), Color.White, Color.FromArgb(255, 70, 80));
+                DrawTitle(g, "RECOMPFUL", 355f, 92f, new PointF(0, 0), Color.FromArgb(190, 240, 255), Color.FromArgb(52, 146, 226));
+                DrawTitle(g, "JOE", 0f, 128f, new PointF(70, 62), Color.White, Color.FromArgb(255, 96, 112));
                 g.Restore(s0);
             }
         }
@@ -708,20 +773,20 @@ namespace RecompfulJoe
             g.DrawImage(titleBmp, new RectangleF(0, -6, titleBmp.Width / sc, titleBmp.Height / sc));
             // panel
             PointF[] pn = { new PointF(470, 12), new PointF(874, 6), new PointF(866, 470), new PointF(462, 476) };
-            using (Brush b = new SolidBrush(Color.FromArgb(232, 10, 10, 14))) g.FillPolygon(b, pn);
-            using (Pen p = new Pen(Yellow, 3)) { p.LineJoin = LineJoin.Round; g.DrawPolygon(p, pn); }
-            string[] heads = { "GAME DISC", "RESOLUTION", "INPUT", "FACE BUTTONS", "BUTTON ICONS", "OPTIONS", "OPEN FOLDERS" };
-            float[] hy = { 22, 76, 130, 184, 238, 292, 346 };
-            using (Brush b = new SolidBrush(Yellow))
-                for (int i = 0; i < heads.Length; i++) g.DrawString(heads[i], F("Impact", 16, FontStyle.Regular), b, 488, hy[i]);
+            using (Brush b = new SolidBrush(Color.FromArgb(236, 14, 14, 26))) g.FillPolygon(b, pn);
+            using (Pen p = new Pen(Cyan, 2.5f)) { p.LineJoin = LineJoin.Round; g.DrawPolygon(p, pn); }
+            string[] heads = { "GAME DISC", "RESOLUTION", "INPUT", "FACE BUTTONS", "BUTTON ICONS", "LANGUAGE (EU DISC)", "OPTIONS", "OPEN FOLDERS" };
+            float[] hy = { 16, 68, 120, 172, 224, 276, 328, 380 };
+            using (Brush b = new SolidBrush(Cyan))
+                for (int i = 0; i < heads.Length; i++) g.DrawString(T(heads[i]), F("Impact", 16, FontStyle.Regular), b, 488, hy[i]);
             foreach (Widget w in widgets) DrawWidget(g, w, t);
             // status + progress
             using (StringFormat sf = new StringFormat(StringFormat.GenericTypographic))
             {
                 sf.Trimming = StringTrimming.EllipsisCharacter; sf.FormatFlags |= StringFormatFlags.NoWrap;
-                Color c = statusBad ? Color.FromArgb(255, 130, 130) : Color.White;
-                g.DrawString(status, F("Segoe UI", 15, FontStyle.Bold), Brushes.Black, new RectangleF(45, 296, 396, 22), sf);
-                using (Brush b = new SolidBrush(c)) g.DrawString(status, F("Segoe UI", 15, FontStyle.Bold), b, new RectangleF(44, 295, 396, 22), sf);
+                Color c = statusBad ? Color.FromArgb(255, 140, 140) : Soft;
+                g.DrawString(T(status), F("Segoe UI", 15, FontStyle.Bold), Brushes.Black, new RectangleF(45, 296, 396, 22), sf);
+                using (Brush b = new SolidBrush(c)) g.DrawString(T(status), F("Segoe UI", 15, FontStyle.Bold), b, new RectangleF(44, 295, 396, 22), sf);
             }
             if (state == St.Busy)
             {
@@ -730,10 +795,10 @@ namespace RecompfulJoe
                 float fw = (br.Width - 4) * progress;
                 if (fw > 1)
                 {
-                    using (Brush b = new LinearGradientBrush(new RectangleF(br.X, br.Y, br.Width, br.Height), Yellow, Color.FromArgb(255, 140, 0), 0f))
+                    using (Brush b = new LinearGradientBrush(new RectangleF(br.X, br.Y, br.Width, br.Height), Cyan, Blue, 0f))
                         g.FillRectangle(b, br.X + 2, br.Y + 2, fw, br.Height - 4);
                 }
-                using (Pen p = new Pen(Color.White, 2)) g.DrawRectangle(p, br.X, br.Y, br.Width, br.Height);
+                using (Pen p = new Pen(Edge, 2)) g.DrawRectangle(p, br.X, br.Y, br.Width, br.Height);
             }
         }
 
@@ -743,18 +808,19 @@ namespace RecompfulJoe
             RectangleF r = w.R;
             if (pr) r.Offset(0, 2);
             if (w.Kind == Kind.Big) { DrawBig(g, w, r, en, hv, t); return; }
-            string text = w.Text;
+            string text = T(w.Text);
             bool on = IsOn(w);
             if (w.Id == "disc")
             {
                 on = true;
                 if (disc.Length > 0) text = (File.Exists(disc) ? "" : "(missing) ") + Path.GetFileName(disc);
-                else text = Extracted() ? "DISC READY (CLICK TO CHANGE)" : "CLICK TO CHOOSE YOUR DISC (.ISO / .RVZ)";
+                else text = T(Extracted() ? "DISC READY (CLICK TO CHANGE)" : "CLICK TO CHOOSE YOUR DISC (.ISO / .RVZ)");
             }
             Color fill, border, txt;
-            if (!en) { fill = Color.FromArgb(30, 30, 34); border = Color.FromArgb(80, 80, 86); txt = Color.FromArgb(120, 120, 126); }
-            else if (on) { fill = hv ? Color.FromArgb(255, 235, 90) : Yellow; border = Color.Black; txt = Color.Black; }
-            else { fill = hv ? Color.FromArgb(78, 78, 90) : Color.FromArgb(44, 44, 52); border = hv ? Color.White : Color.FromArgb(170, 170, 182); txt = Color.White; }
+            if (!en) { fill = Color.FromArgb(26, 27, 36); border = Color.FromArgb(62, 64, 80); txt = Color.FromArgb(110, 112, 128); }
+            else if (w.Id == "disc") { fill = hv ? BlueHi : Blue; border = Cyan; txt = Color.White; }
+            else if (on) { fill = hv ? RedHi : Red; border = Color.FromArgb(255, 150, 164); txt = Color.White; }
+            else { fill = hv ? SlateHi : Slate; border = hv ? Cyan : Edge; txt = Soft; }
             PointF[] pts = Para(r, 8);
             using (Brush b = new SolidBrush(fill)) g.FillPolygon(b, pts);
             using (Pen p = new Pen(border, 2)) { p.LineJoin = LineJoin.Round; g.DrawPolygon(p, pts); }
@@ -768,29 +834,29 @@ namespace RecompfulJoe
             RectangleF tr = new RectangleF(r.X + pad, r.Y, r.Width - pad - 6, r.Height);
             using (StringFormat sf = Center())
             using (Brush tb = new SolidBrush(txt))
-                g.DrawString(text, F("Segoe UI", w.Id == "disc" ? 14.5f : (w.Kind == Kind.Toggle ? 12.5f : 13.5f), FontStyle.Bold), tb, tr, sf);
+                g.DrawString(text, F("Segoe UI", w.Id == "disc" ? 14.5f : (w.Kind == Kind.Toggle ? 12.5f : (w.Id == "folder" ? 11.5f : 13.5f)), FontStyle.Bold), tb, tr, sf);
         }
 
         void DrawBig(Graphics g, Widget w, RectangleF r, bool en, bool hv, float t)
         {
             bool play = w.Id == "play";
-            string text = w.Text;
+            string text = T(w.Text);
             Color fill, border;
             if (play)
             {
-                if (en) { float k = 0.5f + 0.5f * (float)Math.Sin(t * 4); fill = hv ? Color.FromArgb(255, 60, 80) : Red; border = Color.FromArgb(255, (int)(190 + 65 * k), (int)(180 * k + 40), 0); }
-                else { fill = Color.FromArgb(46, 46, 52); border = Color.FromArgb(96, 96, 104); }
+                if (en) { float k = 0.5f + 0.5f * (float)Math.Sin(t * 4); fill = hv ? Color.FromArgb(255, 60, 80) : Red; border = Color.FromArgb(255, (int)(200 + 55 * k), (int)(150 + 60 * k), (int)(160 + 60 * k)); }
+                else { fill = Color.FromArgb(38, 40, 54); border = Color.FromArgb(84, 88, 112); }
             }
-            else if (state == St.Busy) { text = "COMPILING..."; fill = Color.FromArgb(46, 46, 52); border = Color.FromArgb(96, 96, 104); }
-            else if (state == St.Ready) { text = "RECOMPILE"; fill = hv ? Color.FromArgb(70, 70, 80) : Color.FromArgb(40, 40, 48); border = Color.FromArgb(170, 170, 182); }
-            else if (en) { fill = hv ? Color.FromArgb(255, 235, 90) : Yellow; border = Color.Black; }
-            else { fill = Color.FromArgb(46, 46, 52); border = Color.FromArgb(96, 96, 104); }
+            else if (state == St.Busy) { text = T("COMPILING..."); fill = Color.FromArgb(38, 40, 54); border = Color.FromArgb(84, 88, 112); }
+            else if (state == St.Ready) { text = T("RECOMPILE"); fill = hv ? SlateHi : Slate; border = hv ? Cyan : Edge; }
+            else if (en) { fill = hv ? BlueHi : Blue; border = Cyan; }
+            else { fill = Color.FromArgb(38, 40, 54); border = Color.FromArgb(84, 88, 112); }
             PointF[] pts = Para(r, play ? 20 : 16);
             using (Brush b = new SolidBrush(fill)) g.FillPolygon(b, pts);
             using (Pen p = new Pen(border, 4)) { p.LineJoin = LineJoin.Round; g.DrawPolygon(p, pts); }
             float em = play ? 44f : 28f;
-            bool dark = !play && state == St.NeedsSetup && en;                  // black text on the yellow button
-            Color face = dark ? Color.Black : (en || (!play && state == St.Ready) ? Color.White : Color.FromArgb(135, 135, 143));
+            bool dark = false;
+            Color face = dark ? Color.Black : (en || (!play && state == St.Ready) ? Color.White : Color.FromArgb(120, 124, 144));
             using (StringFormat sf = Center())
             using (GraphicsPath gp = new GraphicsPath())
             {
@@ -813,19 +879,20 @@ namespace RecompfulJoe
         void DrawStrips(Graphics g, int W, int H, float t)
         {
             g.SmoothingMode = SmoothingMode.HighSpeed;
+            int barH = (int)Math.Round(bar), capW = (int)Math.Round(46 * ds);
             float pitch = 26 * ds, hole = 14 * ds, off = (t * 70 * ds) % pitch;     // the holes run to the left
-            g.FillRectangle(Brushes.Black, 0, 0, W, bar);
-            g.FillRectangle(Brushes.Black, 0, H - bar, W, bar);
-            using (Brush wb = new SolidBrush(Color.FromArgb(235, 235, 235)))
+            Color stripBg = Color.FromArgb(8, 8, 14);
+            using (Brush sb = new SolidBrush(stripBg)) { g.FillRectangle(sb, 0, 0, W, barH); g.FillRectangle(sb, 0, H - barH, W, barH); }
+            using (Brush wb = new SolidBrush(Color.FromArgb(196, 200, 214)))
                 for (float x = -off; x < W; x += pitch)
                 {
                     g.FillRectangle(wb, x, 8 * ds, hole, hole);
-                    g.FillRectangle(wb, x, H - bar + 8 * ds, hole, hole);
+                    g.FillRectangle(wb, x, H - barH + 8 * ds, hole, hole);
                 }
-            using (Pen p = new Pen(Color.FromArgb(70, 70, 78), 1))
+            using (Pen p = new Pen(Color.FromArgb(60, 64, 82), 1))
             {
-                g.DrawLine(p, 0, bar - 1, W, bar - 1);
-                g.DrawLine(p, 0, H - bar, W, H - bar);
+                g.DrawLine(p, 0, barH - 1, W, barH - 1);
+                g.DrawLine(p, 0, H - barH, W, H - barH);
             }
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (StringFormat sf = new StringFormat(StringFormat.GenericTypographic))
@@ -834,25 +901,27 @@ namespace RecompfulJoe
                 Font tf = F("Impact", 14 * ds, FontStyle.Regular);
                 string title = "RECOMPFUL JOE LAUNCHER";
                 SizeF sz = g.MeasureString(title, tf, 600, sf);
-                g.FillRectangle(Brushes.Black, 8 * ds, 3 * ds, sz.Width + 14 * ds, bar - 6 * ds);
-                using (Brush b = new SolidBrush(Yellow)) g.DrawString(title, tf, b, new RectangleF(14 * ds, 0, 600, bar), sf);
+                using (Brush bb = new SolidBrush(stripBg)) g.FillRectangle(bb, 0, 3 * ds, sz.Width + 14 * ds, barH - 6 * ds);
+                using (Brush b = new SolidBrush(Cyan)) g.DrawString(title, tf, b, new RectangleF(6 * ds, 0, 600, barH), sf);
                 Font vf = F("Segoe UI", 12 * ds, FontStyle.Bold);
                 string ver = "v" + Version;
                 SizeF vz = g.MeasureString(ver, vf, 200, sf);
-                g.FillRectangle(Brushes.Black, W - vz.Width - 20 * ds, H - bar + 3 * ds, vz.Width + 14 * ds, bar - 6 * ds);
-                g.DrawString(ver, vf, Brushes.Gray, new RectangleF(W - vz.Width - 13 * ds, H - bar, 200, bar), sf);
+                using (Brush bb = new SolidBrush(stripBg)) g.FillRectangle(bb, W - vz.Width - 20 * ds, H - barH + 3 * ds, vz.Width + 20 * ds, barH - 6 * ds);
+                using (Brush b = new SolidBrush(Color.FromArgb(150, 156, 178))) g.DrawString(ver, vf, b, new RectangleF(W - vz.Width - 13 * ds, H - barH, 200, barH), sf);
             }
-            float bw = 46 * ds;
+            using (Pen p = new Pen(Color.FromArgb(120, Cyan), 1)) g.DrawRectangle(p, 0, 0, W - 1, H - 1);
+            // window buttons: one solid block flush with the top-right corner, no gaps
             for (int i = 0; i < 3; i++)
             {
-                RectangleF cr = new RectangleF(W - bw * (3 - i), 0, bw, bar);
-                Color bg = Color.Black;
-                if (capHover == i) bg = i == 2 ? Red : Color.FromArgb(64, 64, 72);
+                int x0 = W - capW * (3 - i) - (i == 0 ? 0 : 0), x1 = i == 2 ? W : W - capW * (2 - i);
+                Rectangle cr = new Rectangle(x0, 0, x1 - x0, barH);
+                Color bg = Color.FromArgb(20, 22, 34);
+                if (capHover == i) bg = i == 2 ? Red : Color.FromArgb(58, 62, 84);
                 using (Brush b = new SolidBrush(bg)) g.FillRectangle(b, cr);
-                Color fg = capHover == i ? Color.White : Yellow;
-                using (Pen p = new Pen(fg, 2 * ds))
+                Color fg = capHover == i ? Color.White : Soft;
+                using (Pen p = new Pen(fg, 1.6f * ds))
                 {
-                    float cx = cr.X + bw / 2, cy = bar / 2, s = 6 * ds;
+                    float cx = cr.X + cr.Width / 2f, cy = barH / 2f, s = 5.5f * ds;
                     if (i == 0) g.DrawLine(p, cx - s, cy + s * 0.6f, cx + s, cy + s * 0.6f);
                     else if (i == 1)
                     {
@@ -867,7 +936,6 @@ namespace RecompfulJoe
                     else { g.DrawLine(p, cx - s, cy - s, cx + s, cy + s); g.DrawLine(p, cx + s, cy - s, cx - s, cy + s); }
                 }
             }
-            using (Pen p = new Pen(Color.FromArgb(150, Yellow), 1)) g.DrawRectangle(p, 0, 0, W - 1, H - 1);
         }
     }
 

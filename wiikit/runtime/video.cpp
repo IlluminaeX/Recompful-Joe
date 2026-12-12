@@ -1218,8 +1218,8 @@ const char* DEFAULT_KEYS =
     "Face Buttons = Label\n"
     "Dead Zone    = 0.15\n"
     "# Viewtiful Joe: Space jumps, J / left click punch, K / right click kick, F is Z (Devil Trigger), Q / E the VFX slow and\n"
-    "# Mach speed, Esc or Enter is Start: it pauses, and skips a cutscene while the game asks \"When you've had enough\".\n"
-    "A     = Space\n"
+    "# Mach speed, Esc is Start: it pauses, and skips a cutscene while the game asks \"When you've had enough\".\n"
+    "A     = Space, Return, Keypad Enter\n"
     "B     = Backspace, C\n"
     "X     = K, Mouse Right\n"
     "Y     = J, Mouse Left\n"
@@ -1227,7 +1227,7 @@ const char* DEFAULT_KEYS =
     "R     = E\n"
     "ZL    = F\n"
     "ZR    =\n"
-    "Plus  = Escape, Return, Keypad Enter\n"
+    "Plus  = Escape\n"
     "Minus = F\n"
     "Home  = H\n"
     "Up    = Up\n"
@@ -1610,6 +1610,14 @@ void update_pad() {
         }
         if (spointer && !p.pointer) { p.x = sx; p.y = sy; p.pointer = true; }
     }
+    // a European disc asks "Would you like to display in 60Hz mode?" when B
+    // is held at power-on, and Yes (A) is the default answer. Done here for
+    // the player so the game runs at the speed it was made for
+    if (opt.pal60 && g_disc_pal && g_gamecube) {
+        double t = std::chrono::duration<double>(Clock::now() - t0).count();
+        if (t < 7.0) scripted |= 0x0400;                                   // B
+        else if (t < 16.0 && std::fmod(t, 0.4) < 0.15) scripted |= 0x0800; // A
+    }
     p.buttons |= scripted;
     // the Classic Controllers: channel 1 the keys, the mouse's buttons and
     // the script (its Remote buttons as the Classic's: 1 is X, 2 is Y),
@@ -1647,6 +1655,16 @@ void update_pad() {
     if (glyphs_skip_prompt())
         for (int i = 0; i < 4; ++i)
             if (c[i].buttons & CL_PLUS) c[i].buttons = (c[i].buttons & ~CL_PLUS) | CL_MINUS | CL_ZL;
+    // some cutscenes (the opening film) skip with Z but show no prompt to recognise: holding Start for 0.6 s adds Z
+    {
+        static double start_since[4] = {};
+        double now = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
+        for (int i = 0; i < 4; ++i) {
+            if (!(c[i].buttons & CL_PLUS)) { start_since[i] = 0; continue; }
+            if (start_since[i] == 0) start_since[i] = now;
+            else if (now - start_since[i] > 0.6) c[i].buttons |= CL_MINUS | CL_ZL;
+        }
+    }
     update_rumble();
     std::lock_guard<std::mutex> lk(pad_mx);
     pad = p;
@@ -1821,7 +1839,31 @@ void interp_new_frame(const Tex& shown, bool pillar, bool crop) {
         double d = std::chrono::duration<double>(now - ip.t_arrive).count();
         avg_gap = d < 0.5 ? avg_gap * 0.7 + d * 0.3 : d;
         slow = slow || avg_gap > 0.04 || d > 0.06;
+        // Uneven gaps (the game alternating between 60 and 30 fps): the blend's length can't be guessed, so it
+        // would freeze or jump every time. Show those pictures as they are until the last 8 gaps are even again.
+        static double gaps[8]; static int gn = 0, gi = 0;
+        gaps[gi] = d; gi = (gi + 1) & 7; gn = std::min(gn + 1, 8);
+        if (gn == 8) {
+            double lo = gaps[0], hi = gaps[0];
+            for (double g : gaps) { lo = std::min(lo, g); hi = std::max(hi, g); }
+            if (hi > lo * 1.35) slow = true;
+        }
         ip.dt = d > 0.005 && d < 0.1 ? ip.dt * 0.8 + d * 0.2 : 1.0 / 60;
+    }
+    {
+        static const bool alog = std::getenv("WIIKIT_INTERPLOG") != nullptr;   // when the game's pictures arrive, once a second
+        if (alog && ip.have_cur) {
+            static auto sec = Clock::now();
+            static int n = 0, bad = 0; static double lo = 1e9, hi = 0, sum = 0, sq = 0;
+            double d = std::chrono::duration<double, std::milli>(now - ip.t_arrive).count();
+            ++n; sum += d; sq += d * d; lo = std::min(lo, d); hi = std::max(hi, d);
+            if (d < 12.0 || d > 22.0) ++bad;
+            if (std::chrono::duration<double>(now - sec).count() >= 1.0) {
+                double m = sum / n;
+                rt_log("pictures: %d new, gap mean %.2f ms, sd %.2f, min %.1f, max %.1f, %d outside 12-22 ms", n, m, std::sqrt(std::max(0.0, sq / n - m * m)), lo, hi, bad);
+                sec = now; n = bad = 0; lo = 1e9; hi = sum = sq = 0;
+            }
+        }
     }
     ip.t_arrive = now;
     ip.pillar = pillar;
@@ -1896,6 +1938,20 @@ void interp_emit() {
     }
     ++g_shown;
     SDL_GL_SwapWindow(win);
+    static const bool ilog = std::getenv("WIIKIT_INTERPLOG") != nullptr;   // pacing of the shown pictures, once a second
+    if (ilog) {
+        static auto last = Clock::now(), sec = Clock::now();
+        static int n = 0, late = 0; static double worst = 0, sum = 0;
+        auto now = Clock::now();
+        double g = std::chrono::duration<double, std::milli>(now - last).count();
+        last = now; ++n; sum += g; worst = std::max(worst, g);
+        double want = 1000.0 / (opt.vsync ? ip.hz : (opt.fps_cap > 0 ? (double)opt.fps_cap : ip.hz));
+        if (g > want * 1.6) ++late;
+        if (std::chrono::duration<double>(now - sec).count() >= 1.0) {
+            rt_log("interp: %d shown, mean gap %.2f ms (want %.2f), worst %.1f ms, %d late", n, sum / n, want, worst, late);
+            sec = now; n = late = 0; sum = worst = 0;
+        }
+    }
 }
 
 // called by the renderer's loop: shows the next in-between picture when it is due
@@ -1951,14 +2007,22 @@ void present() {
     if (cpu_drawn) {   // memory the game never wrote is all zero, which YCbCr decodes to green: show black
         size_t nbytes = (size_t)(xfb_stride.load() / 2) * std::clamp<uint32_t>(vi_lines.load(), 240, 576) * 2;
         const uint64_t* q = (const uint64_t*)(g_mem + virt(xa));
-        bool any = false;
-        for (size_t i = 0; i < nbytes / 8 && !any; ++i) any = q[i] != 0;
-        if (!any) cpu_drawn = false;
+        // (a buffer with only a few stray words, like the last line the European disc leaves in one at start-up, is
+        // not a picture either: the GPU's last picture stays, as with a buffer that is all zero)
+        size_t nz = 0;
+        for (size_t i = 0; i < nbytes / 8; ++i) nz += q[i] != 0;
+        if (nz * 32 < nbytes / 8) cpu_drawn = false;
     }
     {
         static const bool prlog = std::getenv("WIIKIT_PRLOG") != nullptr;
-        if (prlog) std::fprintf(stderr, "present %llu xa %08x cpu %d known %d hash %016llx\n", (unsigned long long)cnt.presents, xa,
-                                (int)cpu_drawn, (int)xfb_mem_sum.count(xa), (unsigned long long)xfb_mem_hash(xa));
+        if (prlog) {
+            size_t nb = (size_t)(xfb_stride.load() / 2) * std::clamp<uint32_t>(vi_lines.load(), 240, 576) * 2, nz = 0, first = 0, last = 0;
+            const uint32_t* q = xa >= 0x1000 && xa + nb <= 0x01800000 ? (const uint32_t*)(g_mem + virt(xa)) : nullptr;
+            for (size_t i = 0; q && i < nb / 4; ++i) if (q[i]) { if (!nz) first = i; last = i; ++nz; }
+            std::fprintf(stderr, "present %llu xa %08x cpu %d known %d hash %016llx stride %u lines %u nonzero %zu rows %zu-%zu\n", (unsigned long long)cnt.presents, xa,
+                         (int)cpu_drawn, (int)xfb_mem_sum.count(xa), (unsigned long long)xfb_mem_hash(xa), xfb_stride.load(), vi_lines.load(),
+                         nz, nz ? first * 4 / std::max<uint32_t>(xfb_stride.load(), 1) : 0, nz ? last * 4 / std::max<uint32_t>(xfb_stride.load(), 1) : 0);
+        }
     }
     // a new picture, or the one shown last time again (a 30 fps movie or scene is shown for two retraces): the
     // converted movie frame is kept, and interpolation keeps going between the two real pictures instead of
@@ -1976,6 +2040,13 @@ void present() {
         const uint8_t* src = g_mem + virt(xa);
         auto clamp8 = [](float v) { return (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v); };
         for (int i = 0; i < w * h / 2; ++i) {
+            // a word the game never wrote (all zero) would decode to green, and the last line holds stray data on
+            // some discs (the European one at start-up): both are shown black
+            if ((src[4 * i] | src[4 * i + 1] | src[4 * i + 2] | src[4 * i + 3]) == 0 || i >= (h - 1) * w / 2) {
+                uint8_t* o = &rgba[(size_t)i * 8];
+                std::memset(o, 0, 8); o[3] = o[7] = 255;
+                continue;
+            }
             float y0 = src[4 * i] - 16.f, u = src[4 * i + 1] - 128.f, y1 = src[4 * i + 2] - 16.f, v = src[4 * i + 3] - 128.f;
             float rr = 1.596f * v, gg = -0.392f * u - 0.813f * v, bb = 2.017f * u;
             uint8_t* o = &rgba[(size_t)i * 8];
@@ -2243,6 +2314,12 @@ void video_run(const char* title) {
         float aspect = opt.widescreen ? 16.0f / 9 : 4.0f / 3;
         float sh = std::min((float)wh, (float)ww / aspect);
         S = std::clamp((int)std::ceil(sh / 480 - 0.01f), 1, 4);
+        // an integrated Intel GPU (HD/UHD/Iris/Xe, Arc 130T-140V; not the discrete Arc A/B cards) shares memory with
+        // the CPU: 3x or 4x is too much for it, so Auto stops at 2x (the F1 menu or the ini can still ask for more)
+        std::string gpu = (const char*)glGetString(GL_RENDERER);
+        bool intel = gpu.find("Intel") != std::string::npos;
+        bool discrete = gpu.find("Arc(TM) A") != std::string::npos || gpu.find("Arc(TM) B") != std::string::npos;
+        if (intel && !discrete && S > 2) { S = 2; rt_log("video: integrated Intel graphics: Auto resolution limited to 2x"); }
     }
     rt_log("video: internal resolution x%d (EFB %d x %d)", S, EFB_W * S, EFB_H * S);
     setup();

@@ -23,7 +23,8 @@
       ],
       "check": {
         "ids": [
-          "GVJE08"
+          "GVJE08",
+          "GVJP08"
         ]
       }
     }
@@ -67,6 +68,7 @@
       "new": {
         "scale": "auto",
         "aspect": "16:9",
+        "language": "en",
         "fullscreen": "1",
         "input": "auto",
         "face": "label",
@@ -229,17 +231,17 @@
     },
     {
       "id": "aspect",
-      "label": "Aspect ratio",
+      "label": "Widescreen",
       "group": "Video",
       "choices": [
         {
-          "label": "16:9 widescreen",
+          "label": "On (16:9)",
           "set": {
             "aspect": "16:9"
           }
         },
         {
-          "label": "4:3 original",
+          "label": "Off (4:3)",
           "set": {
             "aspect": "4:3"
           }
@@ -247,6 +249,47 @@
       ],
       "defaults": {
         "aspect": "16:9"
+      }
+    },
+    {
+      "id": "language",
+      "label": "Language (European disc)",
+      "group": "Game",
+      "help": "The European disc has English, French, German, Spanish and Italian text. The US disc is English only.",
+      "choices": [
+        {
+          "label": "English",
+          "set": {
+            "language": "en"
+          }
+        },
+        {
+          "label": "Français",
+          "set": {
+            "language": "fr"
+          }
+        },
+        {
+          "label": "Deutsch",
+          "set": {
+            "language": "de"
+          }
+        },
+        {
+          "label": "Español",
+          "set": {
+            "language": "es"
+          }
+        },
+        {
+          "label": "Italiano",
+          "set": {
+            "language": "it"
+          }
+        }
+      ],
+      "defaults": {
+        "language": "en"
       }
     },
     {

@@ -1,6 +1,6 @@
 # Recompful Joe
 
-A PC port of the GameCube game **Viewtiful Joe (US, GVJE08)**, built from **your own disc** on your own PC.
+A PC port of the GameCube game **Viewtiful Joe (US GVJE08 or Europe GVJP08)**, built from **your own disc** on your own PC.
 Nothing from the game is in this download: no game files and no recompiled game code.
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
@@ -17,7 +17,7 @@ Nothing from the game is in this download: no game files and no recompiled game 
 - **Windows 10 or 11, 64-bit only.**
 - A GPU with OpenGL 4.5.
 - About 1.5 GB free disk space and a minute or two for the one-time build.
-- Your own Viewtiful Joe (US) disc image: `.iso`, `.rvz`, `.gcm`, `.wia`, `.ciso` or `.gcz`.
+- Your own Viewtiful Joe disc image (US or Europe): `.iso`, `.rvz`, `.gcm`, `.wia`, `.ciso` or `.gcz`.
 
 ## First run
 1. Start **Recompful Joe Launcher.exe**.
@@ -56,6 +56,9 @@ Everything generated lives in the `data` folder next to the exe (never shared, n
 `orig` (your extracted disc, so the `.iso` can be deleted afterwards), `recompful.dll` (the compiled game), `recompful.ini` (settings), `keys.txt`,
 `saves` (Dolphin-compatible memory card), `cache` (shader cache), `setup.log`, `run.log`.
 Set the `RECOMPLAUNCHER_DATA` environment variable to put it somewhere else. To move the game, move the whole folder.
+
+## Updating
+Never uninstall. After an update, PLAY opens the Recompful Joe launcher with "Update installed. Press RECOMPILE once to finish": press it (about a minute) and your saves, settings and extracted disc stay. If a build ever seems stuck, delete `recompful.dll` and `recompful.stamp` in the `data` folder and press COMPILE.
 
 ## RecompLauncher
 `recomplauncher.json` lets RecompLauncher install, prepare and run this port. Setup prints `progress` lines and
