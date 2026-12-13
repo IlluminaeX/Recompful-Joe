@@ -92,6 +92,15 @@ S exe_dir() {
     S p(b, n > 0 ? n : 0);
     return p.substr(0, p.find_last_of('/'));
 }
+// the folder holding vj/setup.py: next to the exe when installed, or up the tree when run from build/linux in a checkout
+S find_root(const S& inst) {
+    S d = inst;
+    for (int i = 0; i < 4 && !d.empty(); ++i) {
+        if (exists(d + "/vj/setup.py")) return d;
+        d = d.substr(0, d.find_last_of('/'));
+    }
+    return inst;
+}
 S env(const char* k) { const char* v = std::getenv(k); return v ? v : ""; }
 S data_dir(const S& inst, const S& arg) {
     if (!arg.empty()) return arg;
@@ -198,7 +207,7 @@ int prepare(const S& inst, const S& data, const S& game, bool force) {
 int main(int argc, char** argv) {
     std::vector<S> a(argv, argv + argc);
     if (a.size() >= 2 && a[1][0] != '-') return wiiboot_main(argc, argv);   // development: the first argument is the extracted game folder
-    const S inst = exe_dir();
+    const S exeDir = exe_dir(), inst = find_root(exeDir);   // inst: where vj/, wiikit/ and tools/ live
     S dataArg, game;
     int raMode = 0;
     bool doPrepare = false, doCheck = false, force = false, dumpTex = false;
@@ -219,7 +228,7 @@ int main(int argc, char** argv) {
         else if (s == "--data" && i + 1 < a.size()) dataArg = a[++i];
         else rest.push_back(s);
     }
-    const S data = data_dir(inst, dataArg);
+    const S data = data_dir(exeDir, dataArg);
     g_app_version = RECOMPFUL_VERSION;
     if (raMode) {
         make_dirs(data);
@@ -267,7 +276,7 @@ int main(int argc, char** argv) {
     install_crash_handler();
     write_header(data);
     if (std::getenv("RECOMPFUL_CRASHTEST")) *(volatile int*)nullptr = 1;
-    std::vector<S> u = {inst + "/recompful-joe", data + "/orig", "--module", data + "/recompful.so", "--symbols", data + "/symbols.tsv",
+    std::vector<S> u = {exeDir + "/recompful-joe", data + "/orig", "--module", data + "/recompful.so", "--symbols", data + "/symbols.tsv",
                         "--fonts", inst + "/tools/dolphin-sys"};
     for (auto& w : rest) u.push_back(w);
     std::vector<char*> av;
