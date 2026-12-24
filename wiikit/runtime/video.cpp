@@ -19,6 +19,7 @@
 #include "overlay_text.h"
 #include "gl.h"
 #include "rt.h"
+#include "savestate.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <atomic>
@@ -124,7 +125,9 @@ std::atomic<uint32_t> xfb_stride{1280};                 // bytes per XFB line (V
 std::unordered_map<uint32_t, uint64_t> xfb_copied_at;   // the present count at each XFB's last EFB copy
 uint64_t xfb_serial = 0;
 int cine_bits = 0;      // this picture so far: 1 = a full-width bar at the top, 2 = one at the bottom (film strip / letterbox)
+float bar_lo[2] = {1e9f, 1e9f}, bar_hi[2] = {-1e9f, -1e9f};   // how far across the top / bottom bar reaches so far
 bool xfb_cine = false;  // the last picture copied to the XFB had both bars: a cutscene                                 // counts the GPU's copies to an XFB (a new picture)
+double movie_seen = -10;  // steady-clock seconds of the last picture the CPU drew (a movie)
 std::unordered_map<uint32_t, uint64_t> xfb_mem_sum;     // a sample of each XFB's guest memory at its last EFB copy
 uint64_t xfb_mem_hash(uint32_t xa);
 Tex cpu_xfb;                                            // an XFB the CPU wrote (a movie decoder), as RGBA
@@ -399,6 +402,7 @@ void efb_copy(uint32_t v) {
         ++xfb_serial;
         xfb_cine = cine_bits == 3;
         cine_bits = 0;
+        for (int b = 0; b < 2; ++b) bar_lo[b] = 1e9f, bar_hi[b] = -1e9f;
         xfb_mem_sum[dest] = xfb_mem_hash(dest);   // EFB copies don't write guest memory: a change later is the CPU's
         ++cnt.frames;
     } else {                                                     // to a texture
@@ -541,7 +545,7 @@ void warm_read(const std::string& path) {
         warming.emplace(std::move(source), std::move(w));
         ++queued;
     }
-    rt_log("video: shader list %s: %zu programs, %zu to link%s", path.c_str(), lines, queued,
+    rt_log("video: shader list %s: %zu programs, %zu to link%s", rt_file(path.c_str()), lines, queued,
            bad ? (", " + std::to_string(bad) + " lines not understood").c_str() : "");
 }
 
@@ -820,15 +824,24 @@ void draw(uint8_t prim, uint8_t vflags, const uint8_t* pieces, uint32_t npieces)
             xl = std::min(xl, cxn); xh = std::max(xh, cxn); yl = std::min(yl, cyn); yh = std::max(yh, cyn);
         }
         const float ys = yh - yl;
-        if (xh - xl > 1.9f && ys > 0.08f && ys < 0.45f) {
-            if (yh > 0.95f) cine_bits |= 1;
-            if (yl < -0.95f) cine_bits |= 2;
+        // one full-width bar, or the film strip: tiles exactly half the screen wide and 40 of 448 lines high, which
+        // are added up (nothing looser: backgrounds are tiled too)
+        const float xs = xh - xl;
+        const bool whole = xs > 1.9f && ys > 0.08f && ys < 0.45f;
+        const bool tile = n == 4 && xs > 0.98f && xs < 1.02f && ys > 0.16f && ys < 0.20f;
+        if (whole || tile) {
+            for (int b = 0; b < 2; ++b) {
+                if (b == 0 ? (yh <= 0.95f || yh > 1.02f) : (yl >= -0.95f || yl < -1.02f)) continue;
+                bar_lo[b] = std::min(bar_lo[b], xl);
+                bar_hi[b] = std::max(bar_hi[b], xh);
+                if (bar_lo[b] <= -0.95f && bar_hi[b] >= 0.95f) cine_bits |= 1 << b;
+            }
         }
     }
     const float vcx = fx(0x101D) - (float)offx;
     const float pc = (float)pic_w * 0.5f;
     if (vp_logging()) {                                         // debugging: WIIKIT_VPLOG=a-b logs each draw of frames a..b
-        float lo = 1e9f, hi = -1e9f;
+        float lo = 1e9f, hi = -1e9f, ylo = 1e9f, yhi = -1e9f;
         for (uint32_t i = 0; i < n; ++i) {
             const GVtx& v = *reinterpret_cast<const GVtx*>(vtx + (size_t)i * sizeof(GVtx));
             uint32_t pm = v.mtx[0] * 4u;
@@ -836,13 +849,16 @@ void draw(uint8_t prim, uint8_t vflags, const uint8_t* pieces, uint32_t npieces)
             float ez = fx(pm + 8) * v.pos[0] + fx(pm + 9) * v.pos[1] + fx(pm + 10) * v.pos[2] + fx(pm + 11);
             float c = xf[0x1026] == 0 ? (fx(0x1020) * ex + fx(0x1021) * ez) / (ez != 0 ? -ez : 1) : fx(0x1020) * ex + fx(0x1021);
             lo = std::min(lo, c); hi = std::max(hi, c);
+            float ey = fx(pm + 4) * v.pos[0] + fx(pm + 5) * v.pos[1] + fx(pm + 6) * v.pos[2] + fx(pm + 7);
+            float cy = xf[0x1026] == 0 ? 0 : fx(0x1022) * ey + fx(0x1023);
+            ylo = std::min(ylo, cy); yhi = std::max(yhi, cy);
         }
         uint32_t used = used_maps(); int efbm = 0;
         for (int m = 0; m < 8; ++m) if ((used >> m & 1) && (map_src[m] >> 32)) efbm |= 1 << m;
-        std::fprintf(vp_log, "f%llu d prim %02X n %u proj %u vp %g,%g %gx%g sc %d..%d,%d..%d maps %X efb %X ndc %.2f..%.2f wx %g ui %g z %X cm %X P %g %g %g %g\n",
+        std::fprintf(vp_log, "f%llu d prim %02X n %u proj %u vp %g,%g %gx%g sc %d..%d,%d..%d maps %X efb %X ndc %.2f..%.2f y %.2f..%.2f wx %g ui %g z %X cm %X P %g %g %g %g\n",
                      (unsigned long long)cnt.frames, prim, n, xf[0x1026], vcx, fx(0x101E) - offy, wd, ht,
                      (int)(bp[0x20] >> 12 & 0x7FF) - offx, (int)(bp[0x21] >> 12 & 0x7FF) - offx, (int)(bp[0x20] & 0x7FF) - offy,
-                     (int)(bp[0x21] & 0x7FF) - offy, used, efbm, lo, hi, wx, ui, bp[0x40], bp[0x41] & 0xFFF, fx(0x1020), fx(0x1021), fx(0x1022), fx(0x1023));
+                     (int)(bp[0x21] & 0x7FF) - offy, used, efbm, lo, hi, ylo, yhi, wx, ui, bp[0x40], bp[0x41] & 0xFFF, fx(0x1020), fx(0x1021), fx(0x1022), fx(0x1023));
     }
     auto sqx = [&](float x) { return (x * ui + pc * (1 - ui)) * (float)S; };
     glViewportIndexedf(0, sqx(vcx - wd), (fx(0x101E) - ht - (float)offy) * (float)S, 2 * wd * ui * (float)S, 2 * ht * (float)S);
@@ -1284,7 +1300,7 @@ bool parse_keys(const std::string& text, const std::string& path, bool remote, b
             in_classic = SDL_strcasecmp(sec.c_str(), "Classic Controller") == 0 || SDL_strcasecmp(sec.c_str(), "Classic") == 0;
             has_classic |= in_classic;
             if (!in_classic && SDL_strcasecmp(sec.c_str(), "Wii Remote") != 0 && SDL_strcasecmp(sec.c_str(), "Remote") != 0)
-                rt_log("video: %s:%d: no section [%s] ([Wii Remote], [Classic Controller])", path.c_str(), line, sec.c_str());
+                rt_log("video: %s:%d: no section [%s] ([Wii Remote], [Classic Controller])", rt_file(path.c_str()), line, sec.c_str());
             continue;
         }
         if (in_classic ? !classic : !remote) continue;
@@ -1297,14 +1313,14 @@ bool parse_keys(const std::string& text, const std::string& path, bool remote, b
                 int v = -1;
                 for (int i = 0; i < 3; ++i)
                     if (SDL_strcasecmp(rest.c_str(), names[i]) == 0) v = i;
-                if (v < 0) rt_log("video: %s:%d: Input is Auto, Pad or Keyboard", path.c_str(), line);
+                if (v < 0) rt_log("video: %s:%d: Input is Auto, Pad or Keyboard", rt_file(path.c_str()), line);
                 else keys_input = v;
                 continue;
             }
             if (SDL_strcasecmp(lhs.c_str(), "Face Buttons") == 0) {
                 if (SDL_strcasecmp(rest.c_str(), "Label") == 0) face_by_label = true;
                 else if (SDL_strcasecmp(rest.c_str(), "Position") == 0) face_by_label = false;
-                else rt_log("video: %s:%d: Face Buttons is Position or Label", path.c_str(), line);
+                else rt_log("video: %s:%d: Face Buttons is Position or Label", rt_file(path.c_str()), line);
                 continue;
             }
             if (SDL_strcasecmp(lhs.c_str(), "Dead Zone") == 0) {
@@ -1324,9 +1340,9 @@ bool parse_keys(const std::string& text, const std::string& path, bool remote, b
         }
         if (!b) {
             if (in_classic) rt_log("video: %s:%d: not a Classic Controller button (A B X Y L R ZL ZR Plus Minus Home Up Down Left Right, "
-                                   "Left Stick Up..., Right Stick Up...) or setting (Input, Face Buttons, Dead Zone)", path.c_str(), line);
+                                   "Left Stick Up..., Right Stick Up...) or setting (Input, Face Buttons, Dead Zone)", rt_file(path.c_str()), line);
             else rt_log("video: %s:%d: not a Remote button (A B Up Down Left Right Plus Minus 1 2 Shake Raise; the Nunchuk's "
-                        "C Z Stick Up/Down/Left/Right Walk)", path.c_str(), line);
+                        "C Z Stick Up/Down/Left/Right Walk)", rt_file(path.c_str()), line);
             continue;
         }
         for (size_t p = 0; p <= rest.size();) {
@@ -1343,7 +1359,7 @@ bool parse_keys(const std::string& text, const std::string& path, bool remote, b
             for (const Btn& m : drags)
                 if (SDL_strcasecmp(name.c_str(), m.name) == 0) { k.mouse = m.bits; k.drag = true; }
             if (!k.mouse) k.key = SDL_GetScancodeFromName(name.c_str());
-            if (!k.mouse && k.key == SDL_SCANCODE_UNKNOWN) { rt_log("video: %s:%d: no key named \"%s\"", path.c_str(), line, name.c_str()); continue; }
+            if (!k.mouse && k.key == SDL_SCANCODE_UNKNOWN) { rt_log("video: %s:%d: no key named \"%s\"", rt_file(path.c_str()), line, name.c_str()); continue; }
             bindings.push_back(k);
         }
     }
@@ -1361,7 +1377,7 @@ void load_keys(const std::string& path) {
         if (FILE* out = std::fopen(path.c_str(), "wb")) {
             std::fputs(DEFAULT_KEYS, out);
             std::fclose(out);
-            rt_log("video: wrote the default keys to %s", path.c_str());
+            rt_log("video: wrote the default keys to %s", rt_file(path.c_str()));
         }
     }
     bindings.clear();
@@ -1508,6 +1524,7 @@ void update_pad() {
         return;
     }
     const bool* ks = SDL_GetKeyboardState(nullptr);
+    const bool menu_closed = menu_was_open;
     if (menu_was_open) {   // keys still held from closing the menu (Esc, Enter) do not reach the game until they are released
         menu_was_open = false;
         swallow.clear();
@@ -1578,7 +1595,7 @@ void update_pad() {
         if (hidden) SDL_HideCursor(); else SDL_ShowCursor();
     }
     // WIIKIT_PAD="45:A 50.5:@0.2,-0.1 51:A": at each time (seconds from
-    // start) press buttons for 150 ms (A B 1 2 + - H U D L R, X = shake), or
+    // start) press buttons for 150 ms (A B 1 2 + - H U D L R Z, X = shake), or
     // move the pointer, which stays: reproducible runs for debugging
     static const char* script = std::getenv("WIIKIT_PAD");
     uint32_t scripted = 0;
@@ -1598,9 +1615,9 @@ void update_pad() {
                 q = e;
             } else {
                 for (; *q && *q != ' '; ++q) {
-                    static const char names[] = "AB12+-HUDLR";
+                    static const char names[] = "AB12+-HUDLRZ";
                     static const uint32_t bits[] = {0x0800, 0x0400, 0x0200, 0x0100, 0x0010, 0x1000,
-                                                    0x8000, 0x0008, 0x0004, 0x0001, 0x0002};
+                                                    0x8000, 0x0008, 0x0004, 0x0001, 0x0002, 0x10000};
                     const char* n = std::strchr(names, *q);
                     if (n && t >= at && t < at + 0.15) scripted |= bits[n - names];
                     if (*q == 'X' && t >= at && t < at + 0.15) p.shake = true;
@@ -1609,14 +1626,6 @@ void update_pad() {
             while (*q == ' ') ++q;
         }
         if (spointer && !p.pointer) { p.x = sx; p.y = sy; p.pointer = true; }
-    }
-    // a European disc asks "Would you like to display in 60Hz mode?" when B
-    // is held at power-on, and Yes (A) is the default answer. Done here for
-    // the player so the game runs at the speed it was made for
-    if (opt.pal60 && g_disc_pal && g_gamecube) {
-        double t = std::chrono::duration<double>(Clock::now() - t0).count();
-        if (t < 7.0) scripted |= 0x0400;                                   // B
-        else if (t < 16.0 && std::fmod(t, 0.4) < 0.15) scripted |= 0x0800; // A
     }
     p.buttons |= scripted;
     // the Classic Controllers: channel 1 the keys, the mouse's buttons and
@@ -1627,7 +1636,7 @@ void update_pad() {
     if (mode != INPUT_MODE_PAD) {
         static const uint32_t from_remote[][2] = {{0x0800, CL_A}, {0x0400, CL_B}, {0x0200, CL_X}, {0x0100, CL_Y},
                                                   {0x0010, CL_PLUS}, {0x1000, CL_MINUS}, {0x8000, CL_HOME},
-                                                  {0x0008, CL_UP}, {0x0004, CL_DOWN}, {0x0001, CL_LEFT}, {0x0002, CL_RIGHT}};
+                                                  {0x0008, CL_UP}, {0x0004, CL_DOWN}, {0x0001, CL_LEFT}, {0x0002, CL_RIGHT}, {0x10000, CL_ZL}};
         for (auto& m : from_remote)
             if (scripted & m[0]) cl |= m[1];
         ClassicState& k = c[0];
@@ -1651,11 +1660,44 @@ void update_pad() {
             if (i == 0 && (ps.buttons || ps.lx || ps.ly || ps.rx || ps.ry)) glyphs_used((int)SDL_GetGamepadType(chan_pad[i]));
             merge(c[i], ps);
         }
-    // Start pauses; while the game asks "When you've had enough, press ..." it is the Z button that skips
-    if (glyphs_skip_prompt())
-        for (int i = 0; i < 4; ++i)
-            if (c[i].buttons & CL_PLUS) c[i].buttons = (c[i].buttons & ~CL_PLUS) | CL_MINUS | CL_ZL;
-    // some cutscenes (the opening film) skip with Z but show no prompt to recognise: holding Start for 0.6 s adds Z
+    {   // nor do pad buttons still held from the menu (A on Resume, B to close it)
+        static uint32_t held[4] = {};
+        for (int i = 0; i < 4; ++i) {
+            held[i] = menu_closed ? c[i].buttons : held[i] & c[i].buttons;
+            c[i].buttons &= ~held[i];
+        }
+    }
+    // Start pauses; in a cutscene it is the Z button that skips, and the player's own Z (triggers, F) is dropped
+    // so only Start does, as in Viewtiful Joe 2 (except while the Devil Trigger tutorial asks for Z). A cutscene: the film-strip bars are on screen, a
+    // movie is playing, or the game shows its "press Z" line. Decided when Start goes down and kept until it is let
+    // go, so a skip that ends the cutscene does not go on to pause the game.
+    {
+        static bool was_down[4] = {}, as_z[4] = {};
+        static int was_why = 0;
+        static int logged = 0;
+        static double cut_seen = -10;
+        bool movie = std::chrono::duration<double>(Clock::now().time_since_epoch()).count() - movie_seen < 0.5;
+        int why = (xfb_cine ? 1 : 0) | (movie ? 2 : 0) | (glyphs_skip_prompt() ? 4 : 0);
+        bool cut = why != 0;
+        if (why != was_why && logged < 60) {
+            ++logged;
+            rt_log("cutscene: %s at frame %llu, present %llu%s%s%s", cut ? "on" : "off", (unsigned long long)cnt.frames, (unsigned long long)cnt.presents,
+                   why & 1 ? " (bars)" : "", why & 2 ? " (movie)" : "", why & 4 ? " (press Z line)" : "");
+        }
+        was_why = why;
+        // held over half a second more: the bars drop out between shots, where a held trigger would get through
+        double t = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
+        if (cut) cut_seen = t;
+        const bool drop_z = t - cut_seen < 0.5 && !glyphs_z_prompt();
+        for (int i = 0; i < 4; ++i) {
+            if (drop_z) c[i].buttons &= ~(CL_ZL | CL_ZR | CL_MINUS);
+            bool down = c[i].buttons & CL_PLUS;
+            if (down && !was_down[i]) as_z[i] = cut;
+            was_down[i] = down;
+            if (down && as_z[i]) c[i].buttons = (c[i].buttons & ~CL_PLUS) | CL_MINUS | CL_ZL;
+        }
+    }
+    // a cutscene none of those catches: holding Start for 0.6 s adds Z
     {
         static double start_since[4] = {};
         double now = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
@@ -1664,6 +1706,10 @@ void update_pad() {
             if (start_since[i] == 0) start_since[i] = now;
             else if (now - start_since[i] > 0.6) c[i].buttons |= CL_MINUS | CL_ZL;
         }
+    }
+    if (savestate_wants_skip()) {   // a state to load during a movie: press Z (skip) for the player, on and off
+        c[0].connected = true;
+        if (SDL_GetTicks() % 500 < 150) c[0].buttons |= CL_MINUS | CL_ZL;
     }
     update_rumble();
     std::lock_guard<std::mutex> lk(pad_mx);
@@ -2013,6 +2059,7 @@ void present() {
         for (size_t i = 0; i < nbytes / 8; ++i) nz += q[i] != 0;
         if (nz * 32 < nbytes / 8) cpu_drawn = false;
     }
+    if (cpu_drawn) movie_seen = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
     {
         static const bool prlog = std::getenv("WIIKIT_PRLOG") != nullptr;
         if (prlog) {
@@ -2347,10 +2394,14 @@ void video_run(const char* title) {
             if (e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_F12 && !e.key.repeat)
                 gx_trace_next_frame();
         }
+        ov_poll();
         if (ov_quit) quit = true;
         auto now = Clock::now();
         if (opt.quit_after > 0 && std::chrono::duration<double>(now - t0).count() > opt.quit_after) quit = true;
-        if (quit) {
+        // closing: a state still being written is finished first
+        static Clock::time_point closing{};
+        if (quit && closing == Clock::time_point{}) closing = now;
+        if (closing != Clock::time_point{} && (!savestate_busy() || now - closing > std::chrono::seconds(3))) {
             rt_log("video: %llu frames, %llu presents, %llu shown, %llu draws, %llu programs (%llu linked, %llu from the shader cache)",
                    (unsigned long long)cnt.frames, (unsigned long long)cnt.presents, (unsigned long long)g_shown.load(),
                    (unsigned long long)cnt.draws, (unsigned long long)cnt.programs,

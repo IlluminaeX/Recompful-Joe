@@ -127,18 +127,6 @@ namespace RecompfulJoe
             { "Choose your game disc first (the .iso, .rvz, ... file).", new[] { "Choisissez d'abord votre disque de jeu (fichier .iso, .rvz, ...).", "Wähle zuerst dein Spiel-Disc-Abbild (.iso, .rvz, ...).", "Elige primero el disco del juego (el archivo .iso, .rvz, ...).", "Scegli prima il disco di gioco (il file .iso, .rvz, ...)." } },
             { "Rebuild the game from your disc? This takes about a minute.", new[] { "Reconstruire le jeu depuis votre disque ? Cela prend environ une minute.", "Das Spiel von deiner Disc neu erstellen? Das dauert etwa eine Minute.", "¿Reconstruir el juego desde tu disco? Tarda aproximadamente un minuto.", "Ricostruire il gioco dal tuo disco? Richiede circa un minuto." } },
             { "Choose your Viewtiful Joe (US or Europe) GameCube disc image", new[] { "Choisissez votre image disque GameCube de Viewtiful Joe (US ou Europe)", "Wähle dein Viewtiful-Joe-GameCube-Disc-Abbild (US oder Europa)", "Elige tu imagen de disco de Viewtiful Joe (EE. UU. o Europa) de GameCube", "Scegli l'immagine disco GameCube di Viewtiful Joe (USA o Europa)" } },
-            { "Casual achievements on retroachievements.org. Sign in with your account (no hardcore mode). Your password is only sent to retroachievements.org; the game keeps a token, not the password.", new[] { "Succès en mode normal sur retroachievements.org. Connectez-vous avec votre compte (pas de mode hardcore). Votre mot de passe n'est envoyé qu'à retroachievements.org ; le jeu garde un jeton, pas le mot de passe.", "Normale Erfolge auf retroachievements.org. Melde dich mit deinem Konto an (kein Hardcore-Modus). Dein Passwort wird nur an retroachievements.org gesendet; das Spiel speichert ein Token, nicht das Passwort.", "Logros casuales en retroachievements.org. Inicia sesión con tu cuenta (sin modo hardcore). Tu contraseña solo se envía a retroachievements.org; el juego guarda un token, no la contraseña.", "Obiettivi in modalità normale su retroachievements.org. Accedi con il tuo account (niente modalità hardcore). La password viene inviata solo a retroachievements.org; il gioco conserva un token, non la password." } },
-            { "Username", new[] { "Identifiant", "Benutzer", "Usuario", "Utente" } },
-            { "Password", new[] { "Mot de passe", "Passwort", "Contraseña", "Password" } },
-            { "Turn achievements on when playing", new[] { "Activer les succès en jouant", "Erfolge beim Spielen aktivieren", "Activar logros al jugar", "Attiva gli obiettivi durante il gioco" } },
-            { "Sign in", new[] { "Connexion", "Anmelden", "Iniciar sesión", "Accedi" } },
-            { "Sign out", new[] { "Déconnexion", "Abmelden", "Cerrar sesión", "Esci" } },
-            { "Close", new[] { "Fermer", "Schließen", "Cerrar", "Chiudi" } },
-            { "Enter your username and password.", new[] { "Saisissez votre identifiant et mot de passe.", "Gib Benutzername und Passwort ein.", "Escribe tu usuario y contraseña.", "Inserisci utente e password." } },
-            { "Signing in...", new[] { "Connexion...", "Anmeldung...", "Iniciando sesión...", "Accesso..." } },
-            { "Signed in as ", new[] { "Connecté en tant que ", "Angemeldet als ", "Sesión iniciada como ", "Accesso eseguito come " } },
-            { "Signed out.", new[] { "Déconnecté.", "Abgemeldet.", "Sesión cerrada.", "Disconnesso." } },
-            { "No answer.", new[] { "Pas de réponse.", "Keine Antwort.", "Sin respuesta.", "Nessuna risposta." } }
         };
         string T(string en)
         {
@@ -179,7 +167,7 @@ namespace RecompfulJoe
             try
             {
                 Directory.CreateDirectory(dataDir);
-                string[] known = { "scale", "aspect", "input", "face", "button_icons", "fullscreen", "retroachievements", "language" };
+                string[] known = { "scale", "aspect", "input", "face", "button_icons", "fullscreen", "language" };
                 List<string> lines = new List<string>();
                 HashSet<string> seen = new HashSet<string>();
                 if (File.Exists(IniPath))
@@ -219,7 +207,7 @@ namespace RecompfulJoe
             Row("chip", "button_icons", Kind.Chip, new[] { new[] { "AUTO", "auto" }, new[] { "XBOX", "xbox" }, new[] { "PS", "playstation" }, new[] { "SWITCH", "switch" }, new[] { "GC", "original" } }, 248);
             Row("chip", "language", Kind.Chip, new[] { new[] { "EN", "en" }, new[] { "FR", "fr" }, new[] { "DE", "de" }, new[] { "ES", "es" }, new[] { "IT", "it" } }, 300);
             Row("toggle", "toggle", Kind.Toggle, new[] { new[] { "FULLSCREEN", "fullscreen" }, new[] { "WIDESCREEN", "widescreen" } }, 352);
-            Row("folder", "folder", Kind.Button, new[] { new[] { "SAVES", "saves" }, new[] { "GAME FILES", "game" }, new[] { "LOG", "log" }, new[] { "RA SIGN-IN", "ra" } }, 404);
+            Row("folder", "folder", Kind.Button, new[] { new[] { "SAVES", "saves" }, new[] { "GAME FILES", "game" }, new[] { "LOG", "log" } }, 404);
             Add("compile", "COMPILE GAME", null, null, Kind.Big, 44, 338, 396, 50);
             Add("play", "PLAY", null, null, Kind.Big, 44, 398, 396, 64);
         }
@@ -252,7 +240,7 @@ namespace RecompfulJoe
                     if (w.Value == "widescreen") cfg["aspect"] = cfg["aspect"] == "4:3" ? "16:9" : "4:3";
                     else cfg[w.Value] = cfg[w.Value] == "1" ? "0" : "1";
                     SaveSettings(); break;
-                case "folder": if (w.Value == "ra") AchievementsDialog(); else OpenFolder(w.Value); break;
+                case "folder": OpenFolder(w.Value); break;
                 case "disc": ChooseDisc(); break;
                 case "compile": Compile(); break;
                 case "play": Play(); break;
@@ -276,56 +264,6 @@ namespace RecompfulJoe
             catch (Exception) { }
         }
 
-
-        // RetroAchievements: sign in or out (runs the game exe's --ra-login / --ra-logout; the password goes through stdin, is never stored here)
-        void AchievementsDialog()
-        {
-            using (Form f = new Form())
-            {
-                f.Text = "RetroAchievements"; f.FormBorderStyle = FormBorderStyle.FixedDialog; f.StartPosition = FormStartPosition.CenterParent;
-                f.MaximizeBox = false; f.MinimizeBox = false; f.ClientSize = new Size(360, 250);
-                Label info = new Label { Left = 14, Top = 10, Width = 332, Height = 52, Text = T("Casual achievements on retroachievements.org. Sign in with your account (no hardcore mode). Your password is only sent to retroachievements.org; the game keeps a token, not the password.") };
-                Label lu = new Label { Left = 14, Top = 72, Width = 80, Text = T("Username") };
-                TextBox tu = new TextBox { Left = 100, Top = 69, Width = 246 };
-                Label lp = new Label { Left = 14, Top = 102, Width = 80, Text = T("Password") };
-                TextBox tp = new TextBox { Left = 100, Top = 99, Width = 246, UseSystemPasswordChar = true };
-                CheckBox en = new CheckBox { Left = 14, Top = 132, Width = 332, Text = T("Turn achievements on when playing"), Checked = cfg["retroachievements"] == "1" };
-                Label msg = new Label { Left = 14, Top = 158, Width = 332, Height = 32, Text = "" };
-                Button bi = new Button { Left = 14, Top = 200, Width = 100, Height = 28, Text = T("Sign in") };
-                Button bo = new Button { Left = 124, Top = 200, Width = 100, Height = 28, Text = T("Sign out") };
-                Button bc = new Button { Left = 246, Top = 200, Width = 100, Height = 28, Text = T("Close"), DialogResult = DialogResult.OK };
-                bi.Click += delegate
-                {
-                    if (tu.Text.Length == 0 || tp.Text.Length == 0) { msg.Text = T("Enter your username and password."); return; }
-                    msg.Text = T("Signing in..."); f.Refresh();
-                    string result = "";
-                    try
-                    {
-                        ProcessStartInfo psi = new ProcessStartInfo(exe, "--ra-login --data " + Q(dataDir));
-                        psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.WorkingDirectory = inst;
-                        psi.RedirectStandardInput = true; psi.RedirectStandardOutput = true;
-                        Process p = Process.Start(psi);
-                        p.StandardInput.WriteLine(tu.Text); p.StandardInput.WriteLine(tp.Text); p.StandardInput.Close();
-                        string o = p.StandardOutput.ReadToEnd();
-                        p.WaitForExit(30000);
-                        foreach (string ln in o.Split('\n')) if (ln.StartsWith("ra-login:")) result = ln.Trim();
-                    }
-                    catch (Exception ex) { result = "ra-login: failed: " + ex.Message; }
-                    tp.Text = "";
-                    if (result == "ra-login: ok") { msg.Text = T("Signed in as ") + tu.Text + "."; en.Checked = true; }
-                    else msg.Text = result.Length > 0 ? result.Substring(9).Trim() : T("No answer.");
-                };
-                bo.Click += delegate
-                {
-                    try { Process p = Process.Start(new ProcessStartInfo(exe, "--ra-logout --data " + Q(dataDir)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = inst }); p.WaitForExit(10000); msg.Text = T("Signed out."); en.Checked = false; }
-                    catch (Exception ex) { msg.Text = ex.Message; }
-                };
-                f.Controls.AddRange(new Control[] { info, lu, tu, lp, tp, en, msg, bi, bo, bc });
-                f.AcceptButton = bi; f.CancelButton = bc;
-                f.ShowDialog(this);
-                cfg["retroachievements"] = en.Checked ? "1" : "0"; SaveSettings();
-            }
-        }
 
         void ChooseDisc()
         {

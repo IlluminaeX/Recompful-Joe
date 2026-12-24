@@ -11,3 +11,5 @@ addr	name	evidence (found by matching the US functions' code in the European DOL
 801C57A4	OSCreateThread	writes the 0xDEADBABE stack magic; called from the game's code
 801F78B4	vj_write_console	the console output, (buf, len) -> len: the only caller of both InitializeUART and WriteUARTN (signatures). Not MSL's __write_console (handle, buf, &count, ref): this game's C library is GCC's (SN ProDG), so wiikit's hook of that name must not land here
 801F7910	vj_write	write(fd, buf, len): fds 1-2 to vj_write_console, fd 0 is -1, others to the file writer
+800E5330	vj_frame	main calls it once a frame and goes on while it returns non-zero; the savestate point
+801A5344	vj_60hz	the 60 Hz question: a state machine run once a frame at start-up (byte 2 state, byte 3 answer), returns 1 when done

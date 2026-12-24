@@ -19,7 +19,12 @@
 int wiiboot_main(int argc, char** argv);
 #include "achieve.h"
 
-#define RECOMPFUL_VERSION "1.3"
+#define RECOMPFUL_VERSION "1.4"
+
+// Laptops with two GPUs: these two names, exported by the exe, tell the NVIDIA and AMD drivers to run the game on
+// the fast one. Without them Windows starts an OpenGL program on the integrated GPU.
+extern "C" __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+extern "C" __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 
 namespace {
 
@@ -185,17 +190,6 @@ int prepare(const std::wstring& inst, const std::wstring& data, const std::wstri
         FILE* f = _wfopen((data + L"\\setup.log").c_str(), L"wb");
         if (f) { std::fwrite(log.data(), 1, log.size(), f); std::fclose(f); }
     }
-    if (rc == 0 && !game.empty() && game != L"none") {   // the disc's RetroAchievements hash, while the image is at hand
-        std::wstring ext = game.size() > 4 ? game.substr(game.size() - 4) : L"";
-        for (auto& c : ext) c = (wchar_t)towlower(c);
-        if (ext == L".iso" || ext == L".gcm") achieve_cli_hash(utf8(game), utf8(data + L"\\ra.hash"));
-        else {   // rvz/wia/ciso/gcz: unpack to a temporary .iso just long enough to hash it
-            std::wstring tmp = data + L"\\ra-temp.iso";
-            int c = run_hidden(L"\"" + inst + L"\\tools\\dtk.exe\" disc convert \"" + game + L"\" \"" + tmp + L"\"", inst, [](const std::string&) {});
-            if (c == 0) achieve_cli_hash(utf8(tmp), utf8(data + L"\\ra.hash"));
-            DeleteFileW(tmp.c_str());
-        }
-    }
     if (rc == 0) { frac = 1; out("progress 1 " + std::string(step == "Starting" ? "Done" : step == "Already built" ? "Already built" : "Ready to play")); return 0; }
     if (bad) { out("wrong-input game " + why); return 2; }
     // the player sees the last lines printed: the reason goes last
@@ -228,7 +222,6 @@ int main(int, char**) {
     }
     const std::wstring inst = exe_dir();
     std::wstring dataArg, game;
-    int raMode = 0;
     bool doPrepare = false, doCheck = false, doLauncher = false, force = false, dumpTex = false;
     std::vector<std::wstring> rest;
     for (size_t i = 1; i < a.size(); ++i) {
@@ -238,9 +231,6 @@ int main(int, char**) {
         else if (s == L"--launcher") doLauncher = true;
         else if (s == L"--force") force = true;
         else if (s == L"--dump-textures") dumpTex = true;
-        else if (s == L"--ra-hash") raMode = 1;
-        else if (s == L"--ra-login") raMode = 2;
-        else if (s == L"--ra-logout") raMode = 3;
         else if (s.rfind(L"--game=", 0) == 0) game = s.substr(7);
         else if (s == L"--game" && i + 1 < a.size()) game = a[++i];
         else if (s.rfind(L"--data=", 0) == 0) dataArg = s.substr(7);
@@ -249,12 +239,6 @@ int main(int, char**) {
     }
     const std::wstring data = data_dir(inst, dataArg);
     g_app_version = RECOMPFUL_VERSION;
-    if (raMode) {   // RetroAchievements helpers for the launcher: output goes to its pipe
-        make_dirs(data);
-        if (raMode == 1) return achieve_cli_hash(utf8(game), utf8(data + L"\\ra.hash"));
-        if (raMode == 2) return achieve_cli_login(utf8(data), RECOMPFUL_VERSION);
-        return achieve_cli_logout(utf8(data));
-    }
     if (doLauncher) return start_launcher(inst) ? 0 : 1;
     if (doCheck) return is_ready(inst, data) ? 0 : 3;
     if (doPrepare) {
@@ -285,7 +269,9 @@ int main(int, char**) {
     SetCurrentDirectoryW(data.c_str());
     {   // a program with no console: its log goes to a file
         // always, even when a launcher gave us a pipe: crash reports need the file
-        _wfreopen((data + L"\\run.log").c_str(), L"wb", stdout);
+        // emptied first, then BOTH streams append: two handles with their own positions would write over each other
+        if (FILE* f = _wfopen((data + L"\\run.log").c_str(), L"wb")) std::fclose(f);
+        _wfreopen((data + L"\\run.log").c_str(), L"ab", stdout);
         _wfreopen((data + L"\\run.log").c_str(), L"ab", stderr);
     }
     SetUnhandledExceptionFilter(crash_filter);

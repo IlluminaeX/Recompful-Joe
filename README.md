@@ -44,11 +44,11 @@ X / Square punches, Y / Triangle kicks, L / R are VFX slow and Mach speed, the a
 | Devil Trigger (Z) | F | LT / RT |
 | VFX slow / Mach speed | Q / E | L / R |
 | Pause, skip cutscene (Start) | Esc or Enter | Start |
-| Settings menu / fps | F1 / F2 | Guide button |
+| Settings menu / fps | F1 / F2 | L3 + R3 (both sticks pressed in) or Guide |
+| Save / load state | F5 / F8 | menu (L3 + R3) |
 | Fullscreen | F11 or Alt+Enter | |
 
 ## Achievements
-- **RetroAchievements** (casual): turn it on in the launcher (ACHIEVEMENTS button) or the RecompLauncher setting, then sign in with your retroachievements.org account in the launcher or in the game's F1 menu (RetroAchievements page; typing needs a keyboard). The game's own set for Viewtiful Joe on GameCube is used as it is; popups appear in the corner. Your password is sent only to retroachievements.org; the game keeps a sign-in token.
 - **Recomp Achievements** (RecompLauncher): the game reports events to RecompLauncher when it is started from it; nothing happens without it. Its list for this game is kept by RecompLauncher (a draft is in `vj/achievements`).
 
 ## Where files go
@@ -77,7 +77,6 @@ Open an issue at https://github.com/IlluminaeX/Recompful-Joe/issues and attach t
 ## Credits
 - **wiikit** by Samuele Voltan (MIT): recompiler and runtime.
 - **Kenney** (CC0): controller button glyphs.
-- **RetroAchievements** (retroachievements.org): achievements, via the rcheevos library and the rl-achievements SDK (MIT).
 - LLVM-mingw, Python, SDL3 and dtk are bundled in the release under their own licenses; see `NOTICE.txt`.
 - *Viewtiful Joe* is a Capcom game. This is an unofficial fan project and contains none of its assets.
 

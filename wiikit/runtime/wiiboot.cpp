@@ -33,6 +33,7 @@
 #include "disc.h"
 #include "mem.h"
 #include "rt.h"
+#include "savestate.h"
 #include "video.h"
 #include "achieve.h"
 #include <algorithm>
@@ -97,7 +98,6 @@ int main(int argc, char** argv) {
             else if (k == "fullscreen" && v == "0") windowed = true;
             else if (k == "audio" && v == "0") ini_args.push_back("--no-audio");
             else if (k == "card" && v == "0") ini_args.push_back("--no-card");
-            else if (k == "retroachievements" && v == "1") ini_args.push_back("--ra");
         }
     }
     if (!windowed) ini_args.push_back("--fullscreen");
@@ -121,11 +121,10 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--no-card")) card_path.clear();
         else if ((!std::strcmp(argv[i], "--ini") || !std::strcmp(argv[i], "--module")) && i + 1 < argc) ++i;
         else if (!std::strcmp(argv[i], "--button-icons") && i + 1 < argc) vo.button_icons = argv[++i];
-        else if (!std::strcmp(argv[i], "--ra")) vo.retro_ach = true;
         else if (!std::strcmp(argv[i], "--vsync")) vo.vsync = 1;
         else if (!std::strcmp(argv[i], "--interp")) vo.interp = true;
         else if (!std::strcmp(argv[i], "--no-interp")) vo.interp = false;
-        else if (!std::strcmp(argv[i], "--no-pal60")) vo.pal60 = false;   // a European disc stays at 50 Hz
+        else if (!std::strcmp(argv[i], "--no-pal60")) g_pal60 = false;   // a European disc stays at 50 Hz
         else if (!std::strcmp(argv[i], "--stretch")) vo.wide_fix = false;   // 16:9 by stretching the 4:3 picture (for comparing)
         else if (!std::strcmp(argv[i], "--fps-cap") && i + 1 < argc) vo.fps_cap = std::max(0, std::atoi(argv[++i]));
         else if (!std::strcmp(argv[i], "--aniso") && i + 1 < argc) vo.aniso = std::clamp(std::atoi(argv[++i]), 1, 16);
@@ -192,16 +191,15 @@ int main(int argc, char** argv) {
     else vo.widescreen = so.aspect != 0;   // a GameCube game has no SYSCONF: --aspect / the ini say (16:9 unless 4:3)
     uint32_t entry = boot_disc(root.c_str(), g_sysconf_eurgb60);
     video_configure(vo);
-    achieve_init(root + "/..", root + "/../ra.hash", g_app_version);   // RecompLauncher achievements (does nothing outside it)
-    if (vo.retro_ach) achieve_ra_enable();
+    achieve_init(g_app_version);   // RecompLauncher achievements (does nothing outside it)
     gx_init();
     hw_init();
     if (gamecube && !card_path.empty()) {
         try { hw_attach_card(card_path.c_str(), false); }
         catch (const std::exception& ex) { rt_log("wiiboot: no memory card: %s", ex.what()); }
     }
-    if (!hw_load_fonts(fonts.c_str())) rt_log("wiiboot: no boot ROM fonts in %s", fonts.c_str());
-    if (!ax_load_coefs(fonts.c_str())) rt_log("wiiboot: no dsp_coef.bin in %s: linear resampling", fonts.c_str());
+    if (!hw_load_fonts(fonts.c_str())) rt_log("wiiboot: no boot ROM fonts in %s", rt_file(fonts.c_str()));
+    if (!ax_load_coefs(fonts.c_str())) rt_log("wiiboot: no dsp_coef.bin in %s: linear resampling", rt_file(fonts.c_str()));
     audio_init(audio);
     if (!gamecube) ios_init(root.c_str(), nand.c_str());
     os_install();
@@ -222,6 +220,7 @@ int main(int argc, char** argv) {
     std::string title = std::string(name[0] ? name : "wiiboot") + " [" + id + "]";
 #endif
     rt_log("wiiboot: %s, entry %08X", title.c_str(), entry);
+    if (gamecube) savestate_init(root + "/../saves/states", std::string(reinterpret_cast<const char*>(host(0x80000000u)), 6));
     os_start_main(entry);
     if (vo.enabled) video_run(title.c_str());                 // does not return
     if (vo.quit_after > 0) {

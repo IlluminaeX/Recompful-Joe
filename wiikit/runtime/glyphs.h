@@ -16,3 +16,4 @@ void glyphs_apply(uint64_t key, int w, int h, uint8_t* rgba);     // replaces th
 void glyphs_refresh();                                            // the pictures are drawn again (a setting changed)
 void glyphs_seen(uint64_t key);                                   // a picture was just used for a draw (notes the cutscene skip prompt)
 bool glyphs_skip_prompt();                                        // the "When you've had enough, press ..." text is on screen: Start skips
+bool glyphs_z_prompt();                                           // the Devil Trigger tutorial's "press Z" line is on screen

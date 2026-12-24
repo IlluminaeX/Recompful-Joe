@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4
+
+- New F1 menu: the launcher's colours, clearer rows, and Video and Controls pages of their own. It opens with both sticks pressed in (L3 + R3) as well as F1 or the Guide button, and is fully usable with a gamepad (d-pad or left stick, A to confirm, B to go back).
+- RetroAchievements (retroachievements.org) was removed from the game and the launcher. Recomp Achievements (RecompLauncher) stays.
+- European disc: the "60Hz mode?" question and its confirmation screen are skipped, and the game starts straight in 60 Hz. This also fixes the game answering its own menus and starting by itself, and sometimes staying at 50 Hz.
+- Savestates, four slots: F5 saves, F8 loads, or use the F1 menu (Guide button on a gamepad) to save, load and pick the slot. A state can be loaded after restarting the game, and from the title menu; loading during a movie skips the movie first. States are kept in `data/saves/states`. A state does not turn the memory card back, and cannot be taken during movies.
+- Start (Options) now skips the film-strip cutscenes and movies with a tap, also where no "press Z" line is shown. The film strip was not being recognised (it also means frame interpolation now stays off in those cutscenes, as intended).
+- Z (the triggers, or F) no longer skips cutscenes; only Start does, as in Viewtiful Joe 2. It still works for the Devil Trigger tutorial.
+- Laptops with two graphics cards now use the NVIDIA or AMD one without setting it by hand in Windows.
+- Fixed: `run.log` lost its first lines (version, Windows, settings, card, audio; also GPU on some runs) because the game's own output was written over them. Crash reports now carry them. Log lines now show file names only, never folders.
+
 ## 1.3
 
 - After an update the launcher says so ("Update installed. Press RECOMPILE once to finish") instead of the first-run text: an older build stays on disk and no uninstall is needed.

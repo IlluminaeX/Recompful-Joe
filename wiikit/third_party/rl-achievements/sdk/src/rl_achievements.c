@@ -1,6 +1,5 @@
 /* rl-achievements, SDK format version 1. Recomp Achievements License 1.0, see LICENSE. */
 #include "rl_achievements.h"
-#include "rl_internal.h"
 
 #include "rc_runtime.h"
 #include "cJSON.h"
@@ -676,12 +675,6 @@ static int test_mode_start(void) {
   return 1;
 }
 
-/* ---- for the RetroAchievements part (rl_ra.c) ---------------------------- */
-
-const char* rl__console(void) { return g.console; }
-rl_ach_read_fn rl__read_fn(void) { return g.ready ? g.read : NULL; }
-void* rl__read_ud(void) { return g.read_ud; }
-
 /* ---- public calls -------------------------------------------------------- */
 
 void rl_ach_set_session(const char* session) {
@@ -742,8 +735,6 @@ void rl_ach_frame(void) {
     g.presence_at = g.frame;
     if (rc_runtime_get_richpresence(&g.runtime, buf, sizeof buf, peek, NULL, NULL) > 0) rl_ach_presence(buf);
   }
-  /* RetroAchievements, when it's enabled: its own set, its own server, never the launcher. */
-  rl__ra_frame();
 }
 
 void rl_ach_lboard(uint32_t id, int32_t value) {
@@ -853,7 +844,6 @@ void rl_ach_on_unlock(rl_ach_unlock_fn fn, void* ud) { g.on_unlock = fn; g.on_un
 
 void rl_ach_shutdown(void) {
   uint64_t until = now_ms() + 250;
-  rl__ra_shutdown();
   lock_init();
   lock();
   if (!g.ready) g.conn = RL_NO_CONN;   /* never started: nothing of ours to close */

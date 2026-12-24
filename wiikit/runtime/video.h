@@ -84,9 +84,7 @@ struct VideoOptions {
     std::string ini_path;                    // recompful.ini: the menu saves its settings there
     int vsync = 0;                           // --vsync: 1 = swap on the monitor's refresh (else VI paces the presents)
     int fps_cap = 0;                         // --fps-cap N: present at most N frames a second (0 = every frame the game makes)
-    bool retro_ach = false;                  // --ra / ini retroachievements = 1: RetroAchievements (casual)
     bool wide_fix = true;                    // widescreen: the picture is made 16:9 (else the 4:3 one is stretched)
-    bool pal60 = true;                      // a PAL disc: answer its own "60Hz mode?" prompt Yes at start (hold B, press A), else it runs at 50 Hz
     bool interp = true;                     // --interp: frame interpolation (the picture is shown at the display rate, in-between frames made from motion)
     int aniso = 1;                           // --aniso N: anisotropic filtering, 1 (off) .. 16, for textures that have mip levels
     int input = -1;                          // channel 1's sources, INPUT_MODE_* (windows.h has INPUT_*); -1: the key file's

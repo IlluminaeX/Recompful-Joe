@@ -8,3 +8,5 @@ CARDWriteAsync
 CARDFreeBlocks
 __CARDMountCallback
 CARDProbeEx
+vj_frame               # called once a frame from main: savestates
+vj_60hz                # European disc: the start-up routine that asks "Would you like to display in 60Hz mode?"

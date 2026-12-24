@@ -1,4 +1,5 @@
 // wiikit runtime — a GameCube memory card in slot A. See memcard.h.
+#include "rt.h"
 #include "memcard.h"
 #include "achieve.h"
 #include <chrono>
@@ -118,7 +119,7 @@ void MemCard::persist(uint32_t at, uint32_t len) {
     bool ok = std::fseek(file_, long(at), SEEK_SET) == 0 &&
               std::fwrite(flash_.data() + at, 1, len, file_) == len && std::fflush(file_) == 0;
     if (!ok) {
-        std::fprintf(stderr, "card: cannot write %u bytes at 0x%X to %s\n", len, at, path_.c_str());
+        std::fprintf(stderr, "card: cannot write %u bytes at 0x%X to %s\n", len, at, rt_file(path_.c_str()));
         status_ |= cmd_ == CMD_PROGRAM ? ST_PROGRAM_ERR : ST_ERASE_ERR;
     }
 }

@@ -36,7 +36,8 @@ X / Square punches, Y / Triangle kicks, L / R are VFX slow and Mach speed, the a
 | Devil Trigger (Z) | F | LT / RT |
 | VFX slow / Mach speed | Q / E | L / R |
 | Pause, skip cutscene (Start) | Esc or Enter | Start |
-| Settings menu / fps | F1 / F2 | Guide button |
+| Settings menu / fps | F1 / F2 | L3 + R3 (both sticks pressed in) or Guide |
+| Save / load state | F5 / F8 | menu (L3 + R3) |
 | Fullscreen | F11 or Alt+Enter | |
 
 ## Where files go

@@ -11,3 +11,4 @@ addr	name	evidence
 801C34A4	OSCreateThread	writes the 0xDEADBABE stack magic; called from the game's code (800E3250)
 801F5554	vj_write_console	the console output, (buf, len) -> len: the only caller of both InitializeUART and WriteUARTN (signatures). Not MSL's __write_console (handle, buf, &count, ref): this game's C library is GCC's (SN ProDG), so wiikit's hook of that name must not land here
 801F55B0	vj_write	write(fd, buf, len): fds 1-2 to vj_write_console, fd 0 is -1, others to 801B26C8
+800E4BE4	vj_frame	main calls it once a frame and goes on while it returns non-zero; the savestate point

@@ -143,29 +143,6 @@
       }
     },
     {
-      "id": "retroachievements",
-      "label": "RetroAchievements",
-      "group": "Controls",
-      "help": "Casual achievements on retroachievements.org. Sign in from the game's F1 menu (RetroAchievements page, needs a keyboard) or the bundled launcher. Takes effect the next time you start the game.",
-      "choices": [
-        {
-          "label": "Off",
-          "set": {
-            "retroachievements": "0"
-          }
-        },
-        {
-          "label": "On",
-          "set": {
-            "retroachievements": "1"
-          }
-        }
-      ],
-      "defaults": {
-        "retroachievements": "0"
-      }
-    },
-    {
       "id": "interpolation",
       "label": "Frame interpolation",
       "group": "Video",

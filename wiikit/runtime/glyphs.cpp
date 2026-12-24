@@ -66,6 +66,7 @@ bool is_skip(uint64_t k) {
     return true;
 }
 std::atomic<int64_t> skip_seen{-1000000};   // when one of them was last drawn (ms)
+std::atomic<int64_t> z_seen{-1000000};      // the same for the Devil Trigger line, which does want Z
 int64_t now_ms() { return (int64_t)SDL_GetTicksNS() / 1000000; }
 
 std::string mode_ = "auto";
@@ -261,8 +262,10 @@ void glyphs_apply(uint64_t key, int w, int h, uint8_t* rgba) {
 }
 void glyphs_refresh() { ++epoch; }
 void glyphs_seen(uint64_t key) {
-    if (!zline_of(key) || !is_skip(key)) return;
+    if (!zline_of(key)) return;
+    if (!is_skip(key)) { z_seen = now_ms(); return; }
     if (!glyphs_skip_prompt()) rt_log("glyphs: skip prompt shown (Start skips)");   // once per prompt
     skip_seen = now_ms();
 }
 bool glyphs_skip_prompt() { return now_ms() - skip_seen.load() < 400; }
+bool glyphs_z_prompt() { return now_ms() - z_seen.load() < 400; }
