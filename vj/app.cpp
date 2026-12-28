@@ -19,7 +19,7 @@
 int wiiboot_main(int argc, char** argv);
 #include "achieve.h"
 
-#define RECOMPFUL_VERSION "1.4"
+#define RECOMPFUL_VERSION "1.4.1"
 
 // Laptops with two GPUs: these two names, exported by the exe, tell the NVIDIA and AMD drivers to run the game on
 // the fast one. Without them Windows starts an OpenGL program on the integrated GPU.

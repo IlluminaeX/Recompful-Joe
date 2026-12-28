@@ -23,7 +23,7 @@
 - Don't copy GPL code (Dolphin is a behaviour reference only).
 
 ## Architecture
-- **Split**: `Recompful Joe.exe` (runtime, `vj/app.cpp` → `wiiboot_main`; defines `WIIKIT_APP_MAIN/NAME/TITLE`) exports its services (`--out-implib` → `libwiiboot.dll.a`) and LoadLibrary's `data\recompful.dll` (generated code + `vj/module.cpp`, built with `PPC_BUILD_MODULE`). The import lib records the exe's file name: renaming the exe means rebuilding the module (`--prepare --force`). A stamp (hash of import lib + header) forces a rebuild after runtime changes.
+- **Split**: `Recompful Joe.exe` (runtime, `vj/app.cpp` → `wiiboot_main`; defines `WIIKIT_APP_MAIN/NAME/TITLE`) exports its services (`--out-implib` → `libwiiboot.dll.a`) and LoadLibrary's `data\recompful.dll` (generated code + `vj/module.cpp`, built with `PPC_BUILD_MODULE`). The import lib records the exe's file name: renaming the exe means rebuilding the module (`--prepare --force`). A stamp (`setup.py` `stamp()`: import lib, header, hooks, names, glue and setup scripts) forces a rebuild; an exe-only change with unchanged exports needs none (compare `libwiiboot.dll.a` before/after).
 - **Setup** (`vj/setup.py`, prints `STEP/PROGRESS/DONE/ERROR/WRONG`; `app.cpp` maps them to `progress`/`wrong-input` for RecompLauncher): dtk extract → boot.bin game-ID check → `vj/sigmatch.py` (SDK signature names from `tools/dolphin-sys/totaldb.dsy`) + `vj/names.py` + `vj/names-manual.tsv` → `python -m wiikit.recomp` → `vj/build_module.py` (parallel `clang++ -c`, lld link; no CMake on the player's PC).
 - **Launcher** `vj/launcher/Launcher.cs` (C# 5, .NET Framework `csc.exe`, built by `launcher/build.ps1`): owner-drawn window, logo drawn procedurally, runs `--check/--prepare` hidden and parses progress; settings write `recompful.ini`. Unknown ini keys must survive its rewrite.
 - **Runtime** (`wiikit/runtime/`): `gx.cpp`/`gxshader.cpp`/`gxtex.cpp` GX→GL (render scale S = 1–4, EFB 640×528×S); `video.cpp` window, XFB `present()`, input, rumble; `hw.cpp` VI/DI/SI/AI/DSP registers; `ax.cpp`/`audio.cpp` AX mixing + SDL audio; `memcard.cpp` Dolphin-compatible card in `data\saves`; `os.cpp`/`core.cpp` OS threads/interrupts; `disc.cpp` DVD.
@@ -40,11 +40,16 @@
 - `powershell -File build.ps1 [-NoBuild] [-Zip]` → `dist\RecompfulJoe`; `powershell -File release.ps1 -Version X [-NoBuild]` → zip + `.sha256` in `dist\` (needs gpg for `.asc`; delete an empty one).
 - Run from the build folder with the data folder as first arg for dev, e.g. `"Recompful Joe.exe" <data> --module <data>\recompful.dll`; useful flags: `--no-video --quit-after N`, `--dump DIR --dump-every N`, `--scale N`, `--aspect`, `--fullscreen`, `--vsync`, `--fps-cap N`, `--aniso N`, `--keys FILE`, `--input`, `--face`, `--button-icons`.
 - You can't overwrite a running exe: close the game before rebuilding.
+- Look like junk but are needed: root `keys.txt` (gitignored, `package.ps1` ships it), `build\recomp` (CMake source of `build\native`), `build\launcher`, `orig\sys`, `tools\` (Recompful Joe 2 links to it by junction).
+- After a release, once GitHub's asset digests match: delete local zips/notes, `dist` test builds, dumps, logs, scratch files and `%TEMP%\vjmod_*` (compile leftovers). `orig\files` was deleted this way: extract it again from a disc image with dtk when you need game files.
+- The maintainer plays the RecompLauncher install (data folder `recompdata`), not `dist`: read that one's `run.log` and card for reports, ask before replacing its exe, launch nothing while it runs.
 - `build.ps1 -NoBuild` does not rebuild the launcher: run `vj\launcher\build.ps1` and copy `build\launcher\Recompful Joe Launcher.exe` to `dist\RecompfulJoe`. The launcher renders itself to a PNG with `--data DIR --snapshot FILE --state ready`.
 
 ## Debugging
 - Boot headless first (`--no-video --quit-after N`), then GX frames (`--dump`), then AX audio, SI pads, EXI card. Stalls are almost always a missing device behaviour, not a CPU bug.
 - Env switches: `WIIKIT_PAD="45:A 50.5:@0.2,-0.1"` scripted pad input; `WIIKIT_OVERLAY` opens the F1 menu (`m`, `m0`..`m3` = a page) / F2 counter (`i`) for screenshots; `WIIKIT_AUDIOSUM=1` per-second AI blocks played/dropped; `WIIKIT_TEXDUMP`, `WIIKIT_EFBDUMP[_EVERY]`, `WIIKIT_GXTRACE`, `WIIKIT_DRAWLOG`, `WIIKIT_PERF`, `WIIKIT_GLDEBUG`, `WIIKIT_DISCLOG`, `WIIKIT_SIDBG/DIDBG/VIDBG/DSPDBG`, `WIIKIT_PROFILE`.
+- Held buttons slipping out: `si_pad_state` (`hw.cpp`) logs `pad: L released after N ms` and `pad: L pressed again after only N ms off` (under 500 ms). A gap in the log = pad/connection/port; none = the game itself.
+- "My save is gone": check whether the disc region was switched. One card file (`MemoryCardA.USA.raw`) holds both regions' saves (directory at 0x2000/0x4000, 64-byte entries, game ID first) and each build only shows its own. Savestates refuse another disc's state, but the slots are shared, so saving replaces it.
 - Finding prompt-texture hashes offline: parse the disc UI containers, reproduce the runtime hash in Python (see `docs/dev/texture-hooks.md`), view decoded sheets, confirm with the user which are real prompts.
 - Frame dumps are named by present count; read the newest lower-numbered frames, not stale files from earlier runs.
 
@@ -61,6 +66,8 @@
 - A scripted run (`WIIKIT_PAD`) plus `--dump` is the reproducible way to check menus/cutscenes; the overlay can't be driven by SendKeys-style injection.
 
 ## Gotchas
+- All-black screen report (Intel UHD, log otherwise healthy): `screen_check` in `video.cpp` logs `video: screen check: ...` and switches from the framebuffer blit to a shader draw when the window stays black. The cause is unconfirmed until a player's log shows that line. Test: `WIIKIT_BLITBREAK=1`, `WIIKIT_PRESENT=draw` (with `--fps-cap 60`, interpolation skips this path).
+- dtk (1.9.1) `vfs cp` drops the drive letter of a `C:\x.iso:path` source and reads it on the current drive ("Failed: /Users/... not found" in setup.log = disc and install on different drives). `setup.py from_disc()` runs dtk in the disc's folder with the bare file name. Test with `subst`.
 - Windows/Bash: heredocs and sed eat backslashes in Windows paths (use Python raw writes or `-SimpleMatch`); PowerShell variables are case-insensitive (`$d` clobbers `$D`); quote paths with spaces (`Recompful Joe.exe`).
 - RecompLauncher install folder: a recomp added from GitHub installs to `gh-<owner>-<repo>` (e.g. `gh-illuminaex-recompful-joe`); no manifest field controls it (checked schema + launcher). Only the listing/repo name can change it; don't chase it in `recomplauncher.json`.
 - Memory card: EXI ch0 dev0, needs ID in SRAM + EXT bit in CSR, DMA delayed, Dolphin-compatible `.raw` + `.gci`.
@@ -68,9 +75,12 @@
 - Never copy the default graphics ini over a user's: unknown keys must survive.
 
 ## Status (keep updated)
-- 1.0 released (Windows x64). Works: launcher + one-time compile, rendering at 1–4× scale, widescreen/4:3, fit-to-height, audio, FMVs, memory card, gamepads/keyboard/mouse, Xbox/PlayStation/Switch prompt glyphs incl. Z-button text, F1 menu (fullscreen, vsync, frame limit, aniso, resolution, prompts, face buttons, vibration, pad/keyboard remap), F3 info.
+- 1.0 released (Windows x64). Works: launcher + one-time compile, rendering at 1–4× scale, widescreen/4:3, fit-to-height, audio, FMVs, memory card, gamepads/keyboard/mouse, Xbox/PlayStation/Switch prompt glyphs incl. Z-button text, F1 menu (fullscreen, vsync, frame limit, aniso, resolution, prompts, face buttons, vibration, pad/keyboard remap).
 - 1.2 released: real 16:9 (3D widened, 2D stretched like Dolphin; launcher Widescreen toggle), frame interpolation (auto above 60 fps; skipped in cutscenes), RetroAchievements (since removed) + Recomp Achievements events, audio restart. A per-draw 'natural HUD' squeeze was tried and removed (composite HUD/tutorial pieces stop lining up).
-- Unverified by real use: F1 remap flow, vsync/frame-limit/aniso effects, launcher logo after the rename, fullscreen on the user's monitor.
+- 1.3 released: European disc, console language, launcher makeover and live translation. 1.4 released (2026-12-23): savestates, new pad-friendly F1 menu, 60 Hz question skipped, Start-only skipping, RetroAchievements removed; a fresh US install from the zip compiled, saved and loaded a state.
+- 1.4.1: disc on another drive than the game (dtk drive letter), all-black screen self-check and fallback (unconfirmed on the reporting Intel machine).
+- Open: the maintainer reports VFX Slow (L1) dropping out for ~0.1 s while held. Nothing in the input path explains it; the L log above is in the source (uncommitted, not in 1.4) and has not been tried yet.
+- Unverified by real use: F1 menu with a real pad (tested with a virtual one), GPU choice on two-GPU laptops, F1 remap flow, vsync/frame-limit/aniso effects, launcher logo after the rename, fullscreen on the user's monitor.
 - 1.0 includes the crash report, log header, issue template and CHANGELOG.md (the v1.0 release was re-published with them). Keep `CHANGELOG.md` current (Unreleased section).
 - Not in the launcher yet: vsync, fps_cap, aniso, rumble settings.
 

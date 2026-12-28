@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- Possible fix for an all-black screen (reported on integrated Intel graphics, not reproduced): the game checks that its picture reaches the window and draws it another way if it does not. `run.log` says what it found.
+- `run.log` notes when the L button is seen released or pressed again very quickly, to help track down a held button slipping out.
+- Fixed: setup failed with "extraction failed: ... not found" when the disc image was on a different drive from the game.
+
 ## 1.4
 
 - New F1 menu: the launcher's colours, clearer rows, and Video and Controls pages of their own. It opens with both sticks pressed in (L3 + R3) as well as F1 or the Guide button, and is fully usable with a gamepad (d-pad or left stick, A to confirm, B to go back).

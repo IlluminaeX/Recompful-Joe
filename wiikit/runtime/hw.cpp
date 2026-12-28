@@ -656,6 +656,21 @@ bool si_pad(int port) { return g_gamecube && (port == 0 || video_classic(port).c
 void si_pad_state(int port, uint32_t& hi, uint32_t& lo) {
     ClassicState s = video_classic(port);
     wpad_filter_classic(port, s);
+    if (port == 0) {   // VFX Slow (L) slipping out while held: what the game is given, so a report can tell the pad from the game
+        using ms = std::chrono::milliseconds;
+        static bool was = false;
+        static std::chrono::steady_clock::time_point changed = std::chrono::steady_clock::now();
+        static int logged = 0;
+        const bool down = s.buttons & 0x2000;
+        if (down != was && logged < 200) {
+            const auto now = std::chrono::steady_clock::now();
+            const long long t = std::chrono::duration_cast<ms>(now - changed).count();
+            if (!down) { ++logged; rt_log("pad: L released after %lld ms", t); }
+            else if (t < 500) { ++logged; rt_log("pad: L pressed again after only %lld ms off", t); }
+            changed = now;
+            was = down;
+        }
+    }
     static const uint32_t map[][2] = {{0x0010, 0x0100}, {0x0040, 0x0200}, {0x0008, 0x0400}, {0x0020, 0x0800},
                                       {0x0400, 0x1000}, {0x0004, 0x0010}, {0x0080, 0x0010}, {0x2000, 0x0040},
                                       {0x0200, 0x0020}, {0x0001, 0x0008}, {0x4000, 0x0004}, {0x0002, 0x0001},

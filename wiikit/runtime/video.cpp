@@ -2021,6 +2021,90 @@ bool dump_due() {
     return cnt.presents >= from && cnt.presents % (uint64_t)opt.dump_every == 0;
 }
 
+// ---- the picture to the window ------------------------------------------------------------------
+// Normally a framebuffer blit. A player on integrated Intel graphics got an all-black screen with nothing wrong in the
+// log, so the first pictures are read back: if the game's picture is not black but the window's is, the blit is not
+// working on that driver and the picture is drawn with a shader from then on. The log says what was found.
+// WIIKIT_PRESENT=draw forces the shader; WIIKIT_BLITBREAK=1 leaves the blit out, to test the fallback.
+const char* SCREEN_FS = R"(#version 450 core
+layout(binding = 0) uniform sampler2D u_pic;
+layout(location = 0) uniform vec4 u_dst;   // the picture in the window
+layout(location = 1) uniform vec2 u_src;   // left and right edge in the texture
+out vec4 o;
+void main() {
+    vec2 p = (gl_FragCoord.xy - u_dst.xy) / u_dst.zw;
+    o = vec4(texture(u_pic, vec2(mix(u_src.x, u_src.y, p.x), 1.0 - p.y)).rgb, 1.0);   // top row first
+}
+)";
+
+bool screen_by_shader = std::getenv("WIIKIT_PRESENT") && std::string(std::getenv("WIIKIT_PRESENT")) == "draw";
+
+void screen_draw(const Tex& t, int sx0, int sx1, int dx, int dy, int dw, int dh) {
+    if (!screen_by_shader) {
+        static const bool broken = std::getenv("WIIKIT_BLITBREAK") != nullptr;
+        glNamedFramebufferTexture(copy_fbo, GL_COLOR_ATTACHMENT0, t.name, 0);
+        if (!broken)
+            glBlitNamedFramebuffer(copy_fbo, 0, sx0, 0, sx1, t.h, dx, dy + dh, dx + dw, dy,   // top row first
+                                   GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        return;
+    }
+    static GLuint prog = 0, smp = 0;
+    if (!prog) {
+        prog = link(FULLSCREEN_VS, SCREEN_FS);
+        glCreateSamplers(1, &smp);
+        glSamplerParameteri(smp, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glSamplerParameteri(smp, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glSamplerParameteri(smp, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(smp, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    glDisable(GL_BLEND);
+    glDisable(GL_COLOR_LOGIC_OP);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glViewport(dx, dy, dw, dh);
+    glUseProgram(prog);
+    glBindSampler(0, smp);
+    glBindTextureUnit(0, t.name);
+    glProgramUniform4f(prog, 0, (float)dx, (float)dy, (float)dw, (float)dh);
+    glProgramUniform2f(prog, 1, (float)sx0 / t.w, (float)sx1 / t.w);
+    glBindVertexArray(empty_vao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(vao);
+}
+
+int brightest(const std::vector<uint8_t>& px) {   // of RGBA pixels, the colours only
+    int m = 0;
+    for (size_t i = 0; i + 3 < px.size(); i += 4) m = std::max({m, (int)px[i], (int)px[i + 1], (int)px[i + 2]});
+    return m;
+}
+
+// after the picture is in the back buffer, before the overlay; every half second until it has been seen to arrive
+void screen_check(const Tex& t, int sx0, int sx1, int dx, int dy, int dw, int dh) {
+    static bool done = false, told_black = false;
+    static int blacks = 0;
+    if (done || cnt.presents % 30 != 0) return;
+    std::vector<uint8_t> src((size_t)t.w * t.h * 4), dst((size_t)dw * dh * 4);
+    glGetTextureImage(t.name, 0, GL_RGBA, GL_UNSIGNED_BYTE, (GLsizei)src.size(), src.data());
+    const int in = brightest(src);
+    if (in < 48) {   // nothing to compare with: the game's picture itself is (nearly) black
+        if (++blacks == 20 && !told_black) { told_black = true; rt_log("video: screen check: the game's picture is black (gl error %x)", glGetError()); }
+        return;
+    }
+    glReadPixels(dx, dy, dw, dh, GL_RGBA, GL_UNSIGNED_BYTE, dst.data());
+    const int out = brightest(dst);
+    const unsigned err = glGetError();
+    if (out >= 8) {
+        done = true;
+        rt_log("video: screen check: ok by %s (picture %d, window %d, gl error %x)", screen_by_shader ? "shader" : "blit", in, out, err);
+    } else if (!screen_by_shader) {
+        screen_by_shader = true;
+        rt_log("video: screen check: the picture does not reach the window (picture %d, window %d, gl error %x): drawing it instead", in, out, err);
+    } else {
+        done = true;
+        rt_log("video: screen check: the window stays black (picture %d, window %d, gl error %x)", in, out, err);
+    }
+}
+
 void present() {
     ++cnt.presents;
     const bool interp = interp_on();
@@ -2116,9 +2200,8 @@ void present() {
         int sx0 = crop ? t.w / 8 : 0, sx1 = crop ? t.w - t.w / 8 : t.w;
         int dx = (int)std::lround(r.x), dy = (int)std::lround(r.y);
         int dw = (int)std::lround(r.w), dh = (int)std::lround(r.h);
-        glNamedFramebufferTexture(copy_fbo, GL_COLOR_ATTACHMENT0, t.name, 0);
-        glBlitNamedFramebuffer(copy_fbo, 0, sx0, 0, sx1, t.h, dx, dy + dh, dx + dw, dy,   // top row first
-                               GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        screen_draw(t, sx0, sx1, dx, dy, dw, dh);
+        if (dw > 0 && dh > 0) screen_check(t, sx0, sx1, dx, dy, dw, dh);
     }
     achieve_frame();
     ov_draw(ww, wh);
