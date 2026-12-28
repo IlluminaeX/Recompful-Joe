@@ -275,7 +275,24 @@ void ensure_tex(Tex& t, int w, int h, int levels) {
 
 void APIENTRY gl_debug(GLenum, GLenum type, GLuint, GLenum severity, GLsizei, const GLchar* msg, const void*) {
     if (severity == GL_DEBUG_SEVERITY_NOTIFICATION) return;
+    static const bool all = std::getenv("WIIKIT_GLDEBUG") != nullptr;
+    static std::atomic<int> said{0};
+    if (!all && (type != GL_DEBUG_TYPE_ERROR || said.fetch_add(1) >= 20)) return;
     rt_log("gl: %s%s", type == GL_DEBUG_TYPE_ERROR ? "error: " : "", msg);
+}
+
+// the window and the screen it is on: at the start, and when either changes
+void log_window() {
+    int ww = 0, wh = 0;
+    SDL_GetWindowSizeInPixels(win, &ww, &wh);
+    const SDL_DisplayMode* dm = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));
+    char line[160];
+    std::snprintf(line, sizeof line, "video: window %d x %d, %s; screen %d x %d at %.0f Hz (scale %.0f%%)", ww, wh,
+                  SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN ? "fullscreen" : "windowed", dm ? dm->w : 0, dm ? dm->h : 0,
+                  dm ? dm->refresh_rate : 0.f, SDL_GetWindowDisplayScale(win) * 100);
+    static std::string last;
+    static int said = 0;
+    if (line != last && said++ < 8) rt_fact("%s", (last = line).c_str());
 }
 
 // ---- the EFB copy pass --------------------------------------------------------------------------
@@ -1402,7 +1419,7 @@ void pad_added(SDL_JoystickID id) {
     SDL_Gamepad* g = SDL_OpenGamepad(id);
     if (!g) { rt_log("video: pad %s: %s", SDL_GetGamepadNameForID(id), SDL_GetError()); return; }
     chan_pad[chan] = g;
-    rt_log("video: pad \"%s\" (%s) on channel %d%s", SDL_GetGamepadName(g),
+    rt_fact("video: pad \"%s\" (%s) on channel %d%s", SDL_GetGamepadName(g),
            SDL_GetGamepadStringForType(SDL_GetGamepadType(g)), chan + 1,
            chan == 0 && input_mode() == INPUT_MODE_AUTO ? ", with the keyboard and the mouse" : "");
 }
@@ -2087,7 +2104,7 @@ void screen_check(const Tex& t, int sx0, int sx1, int dx, int dy, int dw, int dh
     glGetTextureImage(t.name, 0, GL_RGBA, GL_UNSIGNED_BYTE, (GLsizei)src.size(), src.data());
     const int in = brightest(src);
     if (in < 48) {   // nothing to compare with: the game's picture itself is (nearly) black
-        if (++blacks == 20 && !told_black) { told_black = true; rt_log("video: screen check: the game's picture is black (gl error %x)", glGetError()); }
+        if (++blacks == 20 && !told_black) { told_black = true; rt_fact("video: screen check: the game's picture is black (gl error %x)", glGetError()); }
         return;
     }
     glReadPixels(dx, dy, dw, dh, GL_RGBA, GL_UNSIGNED_BYTE, dst.data());
@@ -2095,13 +2112,13 @@ void screen_check(const Tex& t, int sx0, int sx1, int dx, int dy, int dw, int dh
     const unsigned err = glGetError();
     if (out >= 8) {
         done = true;
-        rt_log("video: screen check: ok by %s (picture %d, window %d, gl error %x)", screen_by_shader ? "shader" : "blit", in, out, err);
+        rt_fact("video: screen check: ok by %s (picture %d, window %d, gl error %x)", screen_by_shader ? "shader" : "blit", in, out, err);
     } else if (!screen_by_shader) {
         screen_by_shader = true;
-        rt_log("video: screen check: the picture does not reach the window (picture %d, window %d, gl error %x): drawing it instead", in, out, err);
+        rt_fact("video: screen check: the picture does not reach the window (picture %d, window %d, gl error %x): drawing it instead", in, out, err);
     } else {
         done = true;
-        rt_log("video: screen check: the window stays black (picture %d, window %d, gl error %x)", in, out, err);
+        rt_fact("video: screen check: the window stays black (picture %d, window %d, gl error %x)", in, out, err);
     }
 }
 
@@ -2164,6 +2181,7 @@ void present() {
     const uint64_t h_now = cpu_drawn ? xfb_mem_hash(xa) : 0;
     const bool fresh = cpu_drawn != l_cpu || (cpu_drawn ? (h_now != l_hash || xa != l_xa) : (xfb_serial != l_serial || xa != l_xa));
     l_cpu = cpu_drawn; l_hash = h_now; l_serial = xfb_serial; l_xa = xa;
+    if (fresh) rt_frame_shown();   // a NEW picture: a frozen game still has its last one redrawn
     if (cpu_drawn && fresh) {
         int w = (int)(xfb_stride.load() / 2), h = (int)std::clamp<uint32_t>(vi_lines.load(), 240, 576);
         static std::vector<uint8_t> rgba;
@@ -2426,11 +2444,12 @@ void video_run(const char* title) {
     SDL_GL_MakeCurrent(win, ctx);
     SDL_GL_SetSwapInterval(opt.vsync ? 1 : 0);   // else VI paces the presents
     if (!gl_load()) rt_die("video: OpenGL functions missing");
-    rt_log("video: %s, %s", (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
-    if (debug) {
-        glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-        glDebugMessageCallback(gl_debug, nullptr);
-    }
+    rt_fact("video: %s, %s", (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
+    if (debug) glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+    glDebugMessageCallback(gl_debug, nullptr);   // always: the driver's errors belong in a report (gl_debug limits them)
+    if (debug) glEnable(GL_DEBUG_OUTPUT);
+    log_window();
+    rt_watch_start();
     wake = SDL_CreateSemaphore(0);
     load_keys(opt.keys.empty() ? std::string("keys.txt") : opt.keys);
     if (opt.face >= 0) face_by_label = opt.face != 0;
@@ -2451,7 +2470,7 @@ void video_run(const char* title) {
         bool discrete = gpu.find("Arc(TM) A") != std::string::npos || gpu.find("Arc(TM) B") != std::string::npos;
         if (intel && !discrete && S > 2) { S = 2; rt_log("video: integrated Intel graphics: Auto resolution limited to 2x"); }
     }
-    rt_log("video: internal resolution x%d (EFB %d x %d)", S, EFB_W * S, EFB_H * S);
+    rt_fact("video: internal resolution x%d (EFB %d x %d)", S, EFB_W * S, EFB_H * S);
     setup();
     warm_start();
 
@@ -2464,6 +2483,9 @@ void video_run(const char* title) {
         bool quit = false;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_EVENT_QUIT) quit = true;
+            if (e.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED || e.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED) log_window();
+            if (e.type == SDL_EVENT_WINDOW_MINIMIZED) rt_log("video: window minimised");
+            if (e.type == SDL_EVENT_WINDOW_RESTORED) rt_log("video: window restored");
             if (ov_event(e)) continue;
             if (e.type == SDL_EVENT_GAMEPAD_ADDED) pad_added(e.gdevice.which);
             if (e.type == SDL_EVENT_GAMEPAD_REMOVED) pad_removed(e.gdevice.which);
@@ -2490,6 +2512,7 @@ void video_run(const char* title) {
                    (unsigned long long)cnt.draws, (unsigned long long)cnt.programs,
                    (unsigned long long)cnt.linked, (unsigned long long)cnt.cached);
             gx_report();
+            rt_end(ov_quit ? "quit from the menu" : "window closed (or test run time over)");
             std::fflush(stdout);
             std::_Exit(0);
         }

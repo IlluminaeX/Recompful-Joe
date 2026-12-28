@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2
+
+- Much fuller logs for reports. `run.log`: a time on every line, the window and screen, graphics errors, a note when the picture stops for 5 s or more and once a minute how it runs, the last lines of a run that did not end properly, and a summary at the end (it survives the launcher's trimming). `setup.log`: version and PC details, drives, the disc image's size, a time on every line, and long errors are no longer cut short. User folders are cut out.
+
 ## 1.4.1
 
 - Possible fix for an all-black screen (reported on integrated Intel graphics, not reproduced): the game checks that its picture reaches the window and draws it another way if it does not. `run.log` says what it found.

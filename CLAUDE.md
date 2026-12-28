@@ -61,6 +61,8 @@
 - `run.log` is truncated every launch (holds the newest run); `setup.log` every compile. Logs must never contain user names or folders: check `grep -c "Users"` on a fresh log after adding any new `printf`. GitHub: `.github/ISSUE_TEMPLATE/bug_report.yml` asks for the log; README "Reporting problems".
 - Not done: mapping a crash address to the nearest recompiled guest function; minidumps; `exit_codes` in the manifest (quitting from the F1 menu exits 0).
 
+- Report limits (RecompLauncher source, `usage.rs`): a report carries the LAST 2 MB of the newest `.log`; the crash window shows its last 60 lines. So `rt_end()` (core.cpp) repeats the `rt_fact` lines at the end, and every exit path must call it. `rt_log` lines carry seconds since start; the watch thread logs stalls >= 5 s and a line a minute. `setup.log` cuts user folders (`without_folders`, app.cpp). A run without a summary has its tail copied into the next `run.log` (whole file: `run.previous.txt`).
+
 ## Testing guidance
 - Measure before claiming a fix (log counters, scan dumps). Ask the user to verify only what can't be measured (audio feel, input feel, fullscreen on their monitor).
 - A scripted run (`WIIKIT_PAD`) plus `--dump` is the reproducible way to check menus/cutscenes; the overlay can't be driven by SendKeys-style injection.
@@ -79,6 +81,7 @@
 - 1.2 released: real 16:9 (3D widened, 2D stretched like Dolphin; launcher Widescreen toggle), frame interpolation (auto above 60 fps; skipped in cutscenes), RetroAchievements (since removed) + Recomp Achievements events, audio restart. A per-draw 'natural HUD' squeeze was tried and removed (composite HUD/tutorial pieces stop lining up).
 - 1.3 released: European disc, console language, launcher makeover and live translation. 1.4 released (2026-12-23): savestates, new pad-friendly F1 menu, 60 Hz question skipped, Start-only skipping, RetroAchievements removed; a fresh US install from the zip compiled, saved and loaded a state.
 - 1.4.1: disc on another drive than the game (dtk drive letter), all-black screen self-check and fallback (unconfirmed on the reporting Intel machine).
+- 1.4.2: fuller run.log and setup.log (end summary, stall notes, previous-run tail).
 - Open: the maintainer reports VFX Slow (L1) dropping out for ~0.1 s while held. Nothing in the input path explains it; the L log above is in the source (uncommitted, not in 1.4) and has not been tried yet.
 - Unverified by real use: F1 menu with a real pad (tested with a virtual one), GPU choice on two-GPU laptops, F1 remap flow, vsync/frame-limit/aniso effects, launcher logo after the rename, fullscreen on the user's monitor.
 - 1.0 includes the crash report, log header, issue template and CHANGELOG.md (the v1.0 release was re-published with them). Keep `CHANGELOG.md` current (Unreleased section).

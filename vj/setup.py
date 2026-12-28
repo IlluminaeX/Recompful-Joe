@@ -101,7 +101,7 @@ if disc_id() not in DISCS or (want in DISCS and want != disc_id()):
         say("PROGRESS", 2 + min(58, int(sz / 1.36e9 * 58)))
     err = p.stderr.read().decode("utf-8", "replace")
     if p.returncode or not os.path.exists(os.path.join(orig, "sys", "boot.bin")):
-        shutil.rmtree(orig, ignore_errors=True); say("WRONG that file is not a readable GameCube disc image" if "not an archive" in err else "ERROR extraction failed: " + err[-300:]); sys.exit(2)
+        shutil.rmtree(orig, ignore_errors=True); say("WRONG that file is not a readable GameCube disc image" if "not an archive" in err else "ERROR extraction failed: " + err[-4000:]); sys.exit(2)
     gid = disc_id()
     if gid not in DISCS:
         shutil.rmtree(orig, ignore_errors=True)
@@ -112,7 +112,7 @@ py = sys.executable
 os.makedirs(work, exist_ok=True)
 def run(args, what):
     r = subprocess.run([py, "-X", "utf8", "-B"] + args, cwd=ROOT, capture_output=True, text=True)
-    if r.returncode: say(f"ERROR {what} failed: " + (r.stdout + r.stderr)[-500:]); sys.exit(2)
+    if r.returncode: say(f"ERROR {what} failed: " + (r.stdout + r.stderr)[-4000:]); sys.exit(2)
 
 # 2. names, 3. recompile
 say("STEP Analysing the game code")
@@ -137,7 +137,7 @@ for line in p.stdout:
         d, t = line.split()[1:3]; say("PROGRESS", 72 + int(26 * int(d) / int(t)))
 err = p.stderr.read()
 if p.wait() or not os.path.exists(dll):
-    say("ERROR compiling failed: " + err[-500:]); sys.exit(2)
+    say("ERROR compiling failed: " + err[-4000:]); sys.exit(2)
 shutil.rmtree(work, ignore_errors=True)       # the generated C++ is not kept
 open(stampf, "w").write(stamp())
 say("PROGRESS 100"); say("DONE")
